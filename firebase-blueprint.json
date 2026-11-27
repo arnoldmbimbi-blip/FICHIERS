@@ -1,0 +1,360 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized wedding organizer / administrator entry",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "staff"] },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "allowedUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "workspaceId", "allowedUids", "createdAt"]
+    },
+    "WeddingSettings": {
+      "title": "WeddingSettings",
+      "description": "Global wedding configuration, venue coordinates, invitation copy, and notification settings",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "allowedUids": { "type": "array" },
+        "coupleNames": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "eventDate": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "eventDay": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "eventTime": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "heroTitle": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "heroSubtitle": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "venue": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "address": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "venueLat": { "type": "number" },
+        "venueLng": { "type": "number" },
+        "venuePlaceId": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "timezone": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "photoUrl": { "type": "string", "minLength": 0, "maxLength": 950000 },
+        "venuePhotoUrl": { "type": "string", "minLength": 0, "maxLength": 950000 },
+        "ceremonyTime": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "ceremonyPlace": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "ceremonyAddress": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "ceremonyLat": { "type": "number" },
+        "ceremonyLng": { "type": "number" },
+        "partyTime": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "partyPlace": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "partyAddress": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "inviteText1": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "inviteText2": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "footerText": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "emailEnabled": { "type": "boolean" },
+        "notifySound": { "type": "boolean" },
+        "entranceSound": { "type": "boolean" },
+        "emailProvider": { "type": "string", "enum": ["mailto", "emailjs", "webhook"] },
+        "emailNotifyTo": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "emailPublicKey": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "emailServiceId": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "emailTemplateId": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "emailWebhookUrl": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "allowedUids", "coupleNames", "eventDate", "updatedAt"]
+    },
+    "PublicEventInfo": {
+      "title": "PublicEventInfo",
+      "description": "Non-PII public wedding details for guest RSVP pages",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "coupleNames": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "eventDate": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "eventDay": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "venue": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "address": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "venueLat": { "type": "number" },
+        "venueLng": { "type": "number" },
+        "ceremonyTime": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "ceremonyPlace": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "ceremonyAddress": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "ceremonyLat": { "type": "number" },
+        "ceremonyLng": { "type": "number" },
+        "partyTime": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "partyPlace": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "partyAddress": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "photoUrl": { "type": "string", "minLength": 0, "maxLength": 950000 },
+        "venuePhotoUrl": { "type": "string", "minLength": 0, "maxLength": 950000 },
+        "inviteText1": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "inviteText2": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "footerText": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "coupleNames", "eventDate", "updatedAt"]
+    },
+    "ProgramItem": {
+      "title": "ProgramItem",
+      "description": "Wedding day timeline item",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "allowedUids": { "type": "array" },
+        "time": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "order": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "allowedUids", "time", "label", "order", "updatedAt"]
+    },
+    "Guest": {
+      "title": "Guest",
+      "description": "Wedding guest record with contact PII (admin-only)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "allowedUids": { "type": "array" },
+        "code": { "type": "string", "minLength": 3, "maxLength": 30 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "phone": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "type": { "type": "string", "enum": ["Singleton", "Couple", "Mariés", "Maries"] },
+        "category": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "table": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "rsvp": { "type": "string", "enum": ["Oui", "Non", "En attente"] },
+        "rsvpDate": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "rsvpTime": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "message": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "locked": { "type": "boolean" },
+        "invitationActive": { "type": "boolean" },
+        "invitationSent": { "type": "boolean" },
+        "invitationSentAt": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "linkSent": { "type": "boolean" },
+        "linkSentAt": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "qrToken": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "checkedIn": { "type": "boolean" },
+        "checkedInAt": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "allowedUids", "code", "name", "type", "rsvp", "locked", "updatedAt"]
+    },
+    "RsvpInvite": {
+      "title": "RsvpInvite",
+      "description": "Public-safe per-code RSVP card (no raw phone PII; stores SHA-256 hash for verification)",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 3, "maxLength": 30, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "allowedUids": { "type": "array" },
+        "guestId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "type": { "type": "string", "enum": ["Singleton", "Couple", "Mariés", "Maries"] },
+        "table": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "phoneHash": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "rsvp": { "type": "string", "enum": ["Oui", "Non", "En attente"] },
+        "rsvpDate": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "rsvpTime": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "message": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "locked": { "type": "boolean" },
+        "invitationActive": { "type": "boolean" },
+        "qrToken": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "workspaceId", "allowedUids", "guestId", "name", "type", "rsvp", "locked", "invitationActive", "updatedAt"]
+    },
+    "TableElement": {
+      "title": "TableElement",
+      "description": "Seating floor plan table or venue fixture",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "allowedUids": { "type": "array" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "shape": { "type": "string", "enum": ["round", "oval", "rect", "imperial", "couple", "dance", "stage", "bar", "buffet", "photobooth", "lounge", "plant"] },
+        "capacity": { "type": "number" },
+        "isCoupleTable": { "type": "boolean" },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "rotation": { "type": "number" },
+        "w": { "type": "number" },
+        "h": { "type": "number" },
+        "color": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "allowedUids", "name", "shape", "capacity", "x", "y", "updatedAt"]
+    },
+    "BudgetExpense": {
+      "title": "BudgetExpense",
+      "description": "Wedding budget line item",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "allowedUids": { "type": "array" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "amount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "allowedUids", "name", "category", "amount", "updatedAt"]
+    },
+    "BudgetPlanned": {
+      "title": "BudgetPlanned",
+      "description": "Total planned wedding budget",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "allowedUids": { "type": "array" },
+        "amount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "allowedUids", "amount", "updatedAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Vendor invoice and payment status",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "allowedUids": { "type": "array" },
+        "vendor": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "due": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "total": { "type": "number" },
+        "remaining": { "type": "number" },
+        "status": { "type": "string", "enum": ["Acompte", "Payée", "En retard"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "allowedUids", "vendor", "total", "remaining", "status", "updatedAt"]
+    },
+    "Provider": {
+      "title": "Provider",
+      "description": "Wedding service provider with contact info (admin-only)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "allowedUids": { "type": "array" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "status": { "type": "string", "enum": ["Confirmé", "À relancer"] },
+        "phone": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 800 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "allowedUids", "name", "status", "updatedAt"]
+    },
+    "ConsumptionItem": {
+      "title": "ConsumptionItem",
+      "description": "Beverage/stock consumption tracking item",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "allowedUids": { "type": "array" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "planned": { "type": "number" },
+        "consumed": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "allowedUids", "name", "unit", "planned", "consumed", "updatedAt"]
+    },
+    "CheckinLog": {
+      "title": "CheckinLog",
+      "description": "Entrance QR scan verification record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "allowedUids": { "type": "array" },
+        "time": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "code": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "guest": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "table": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "result": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "payload": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "allowedUids", "time", "code", "guest", "result", "createdAt"]
+    },
+    "CustomCategory": {
+      "title": "CustomCategory",
+      "description": "User-customizable category filters across modules (guests, budget, providers, invoices, consumption)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "allowedUids": { "type": "array" },
+        "scope": { "type": "string", "enum": ["guests", "budget", "providers", "invoices", "consumption"] },
+        "label": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "color": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "order": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "allowedUids", "scope", "label", "order", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized admin UIDs for zero-trust role resolution"
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/WeddingSettings" },
+      "description": "Wedding settings and notification credentials (admin-only)"
+    },
+    "/publicEvent/{eventId}": {
+      "schema": { "$ref": "#/entities/PublicEventInfo" },
+      "description": "Public-safe event information for guest RSVP links"
+    },
+    "/programs/{programId}": {
+      "schema": { "$ref": "#/entities/ProgramItem" },
+      "description": "Wedding day timeline"
+    },
+    "/guests/{guestId}": {
+      "schema": { "$ref": "#/entities/Guest" },
+      "description": "Guest directory with phone PII (admin-only)"
+    },
+    "/rsvpInvites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/RsvpInvite" },
+      "description": "Public-safe single-record RSVP lookup & one-time submission"
+    },
+    "/tables/{tableId}": {
+      "schema": { "$ref": "#/entities/TableElement" },
+      "description": "Floor plan elements"
+    },
+    "/budget/{expenseId}": {
+      "schema": { "$ref": "#/entities/BudgetExpense" },
+      "description": "Budget expense entries"
+    },
+    "/budgetPlanned/{plannedId}": {
+      "schema": { "$ref": "#/entities/BudgetPlanned" },
+      "description": "Total planned budget"
+    },
+    "/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Invoices and payment tracking"
+    },
+    "/providers/{providerId}": {
+      "schema": { "$ref": "#/entities/Provider" },
+      "description": "Service providers (admin-only due to phone PII)"
+    },
+    "/consumption/{itemId}": {
+      "schema": { "$ref": "#/entities/ConsumptionItem" },
+      "description": "Stock and beverage consumption"
+    },
+    "/checkins/{checkinId}": {
+      "schema": { "$ref": "#/entities/CheckinLog" },
+      "description": "Entrance QR check-in audit log"
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/CustomCategory" },
+      "description": "Customizable category filters across modules"
+    }
+  }
+}

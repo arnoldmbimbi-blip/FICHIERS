@@ -1,0 +1,595 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =====================================================
+    // 1. GLOBAL SAFETY NET (Default-Deny)
+    // =====================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =====================================================
+    // 2. HARDENED GLOBAL HELPERS
+    // =====================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'arnoldmbimbi@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    // Zero-lookup list authorization evaluating resource.data (no get/exists inside allow list)
+    function canListWorkspaceDoc() {
+      return isVerifiedUser()
+        && existing().workspaceId == 'main'
+        && (
+          isBootstrappedAdmin()
+          || (
+            existing().allowedUids is list
+            && existing().allowedUids.size() <= 10
+            && request.auth.uid in existing().allowedUids
+          )
+        );
+    }
+
+    function hasValidWorkspaceMeta(data) {
+      return data.workspaceId is string
+        && data.workspaceId == 'main'
+        && data.allowedUids is list
+        && data.allowedUids.size() >= 1
+        && data.allowedUids.size() <= 10
+        && data.allowedUids[0] is string
+        && data.allowedUids[0].size() <= 128;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, field) {
+      return !(field in data) || data[field] is number;
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    // =====================================================
+    // 3. ENTITY VALIDATION BLUEPRINTS
+    // =====================================================
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'workspaceId', 'allowedUids', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'workspaceId', 'allowedUids', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['admin', 'staff']
+        && hasValidWorkspaceMeta(data)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'allowedUids', 'coupleNames', 'eventDate', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'workspaceId', 'allowedUids', 'coupleNames', 'eventDate', 'eventDay', 'eventTime',
+          'heroTitle', 'heroSubtitle', 'venue', 'address', 'venueLat', 'venueLng', 'venuePlaceId',
+          'timezone', 'photoUrl', 'venuePhotoUrl', 'ceremonyTime', 'ceremonyPlace', 'ceremonyAddress',
+          'ceremonyLat', 'ceremonyLng', 'partyTime', 'partyPlace', 'partyAddress', 'inviteText1',
+          'inviteText2', 'footerText', 'emailEnabled', 'notifySound', 'entranceSound', 'emailProvider',
+          'emailNotifyTo', 'emailPublicKey', 'emailServiceId', 'emailTemplateId', 'emailWebhookUrl',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && hasValidWorkspaceMeta(data)
+        && data.coupleNames is string && data.coupleNames.size() >= 1 && data.coupleNames.size() <= 120
+        && data.eventDate is string && data.eventDate.size() >= 1 && data.eventDate.size() <= 60
+        && isOptionalString(data, 'eventDay', 40)
+        && isOptionalString(data, 'eventTime', 40)
+        && isOptionalString(data, 'heroTitle', 120)
+        && isOptionalString(data, 'heroSubtitle', 200)
+        && isOptionalString(data, 'venue', 160)
+        && isOptionalString(data, 'address', 240)
+        && isOptionalNumber(data, 'venueLat')
+        && isOptionalNumber(data, 'venueLng')
+        && isOptionalString(data, 'venuePlaceId', 200)
+        && isOptionalString(data, 'timezone', 80)
+        && isOptionalString(data, 'photoUrl', 950000)
+        && isOptionalString(data, 'venuePhotoUrl', 950000)
+        && isOptionalString(data, 'ceremonyTime', 40)
+        && isOptionalString(data, 'ceremonyPlace', 160)
+        && isOptionalString(data, 'ceremonyAddress', 240)
+        && isOptionalNumber(data, 'ceremonyLat')
+        && isOptionalNumber(data, 'ceremonyLng')
+        && isOptionalString(data, 'partyTime', 40)
+        && isOptionalString(data, 'partyPlace', 160)
+        && isOptionalString(data, 'partyAddress', 240)
+        && isOptionalString(data, 'inviteText1', 1000)
+        && isOptionalString(data, 'inviteText2', 1000)
+        && isOptionalString(data, 'footerText', 400)
+        && isOptionalBool(data, 'emailEnabled')
+        && isOptionalBool(data, 'notifySound')
+        && isOptionalBool(data, 'entranceSound')
+        && (!('emailProvider' in data) || data.emailProvider in ['mailto', 'emailjs', 'webhook'])
+        && isOptionalString(data, 'emailNotifyTo', 200)
+        && isOptionalString(data, 'emailPublicKey', 120)
+        && isOptionalString(data, 'emailServiceId', 120)
+        && isOptionalString(data, 'emailTemplateId', 120)
+        && isOptionalString(data, 'emailWebhookUrl', 400)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPublicEvent(data) {
+      return data.keys().hasAll(['id', 'coupleNames', 'eventDate', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'coupleNames', 'eventDate', 'eventDay', 'venue', 'address', 'venueLat', 'venueLng',
+          'ceremonyTime', 'ceremonyPlace', 'ceremonyAddress', 'ceremonyLat', 'ceremonyLng',
+          'partyTime', 'partyPlace', 'partyAddress', 'photoUrl', 'venuePhotoUrl', 'inviteText1', 'inviteText2',
+          'footerText', 'updatedAt'
+        ])
+        && data.id == 'main'
+        && data.coupleNames is string && data.coupleNames.size() >= 1 && data.coupleNames.size() <= 120
+        && data.eventDate is string && data.eventDate.size() >= 1 && data.eventDate.size() <= 60
+        && isOptionalString(data, 'eventDay', 40)
+        && isOptionalString(data, 'venue', 160)
+        && isOptionalString(data, 'address', 240)
+        && isOptionalNumber(data, 'venueLat')
+        && isOptionalNumber(data, 'venueLng')
+        && isOptionalString(data, 'ceremonyTime', 40)
+        && isOptionalString(data, 'ceremonyPlace', 160)
+        && isOptionalString(data, 'ceremonyAddress', 240)
+        && isOptionalNumber(data, 'ceremonyLat')
+        && isOptionalNumber(data, 'ceremonyLng')
+        && isOptionalString(data, 'partyTime', 40)
+        && isOptionalString(data, 'partyPlace', 160)
+        && isOptionalString(data, 'partyAddress', 240)
+        && isOptionalString(data, 'photoUrl', 950000)
+        && isOptionalString(data, 'venuePhotoUrl', 950000)
+        && isOptionalString(data, 'inviteText1', 1000)
+        && isOptionalString(data, 'inviteText2', 1000)
+        && isOptionalString(data, 'footerText', 400)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidProgramItem(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'allowedUids', 'time', 'label', 'order', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'allowedUids', 'time', 'label', 'order', 'updatedAt'])
+        && isValidId(data.id)
+        && hasValidWorkspaceMeta(data)
+        && data.time is string && data.time.size() >= 1 && data.time.size() <= 30
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 160
+        && data.order is number && data.order >= 0 && data.order <= 500
+        && data.updatedAt == request.time;
+    }
+
+    function isValidGuest(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'allowedUids', 'code', 'name', 'type', 'rsvp', 'locked', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'workspaceId', 'allowedUids', 'code', 'name', 'phone', 'type', 'category', 'table',
+          'rsvp', 'rsvpDate', 'rsvpTime', 'message', 'locked', 'invitationActive',
+          'invitationSent', 'invitationSentAt', 'linkSent', 'linkSentAt', 'qrToken',
+          'checkedIn', 'checkedInAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && hasValidWorkspaceMeta(data)
+        && data.code is string && data.code.size() >= 3 && data.code.size() <= 30
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+        && isOptionalString(data, 'phone', 40)
+        && data.type in ['Singleton', 'Couple', 'Mariés', 'Maries']
+        && isOptionalString(data, 'category', 60)
+        && isOptionalString(data, 'table', 80)
+        && data.rsvp in ['Oui', 'Non', 'En attente']
+        && isOptionalString(data, 'rsvpDate', 30)
+        && isOptionalString(data, 'rsvpTime', 30)
+        && isOptionalString(data, 'message', 500)
+        && data.locked is bool
+        && isOptionalBool(data, 'invitationActive')
+        && isOptionalBool(data, 'invitationSent')
+        && isOptionalString(data, 'invitationSentAt', 60)
+        && isOptionalBool(data, 'linkSent')
+        && isOptionalString(data, 'linkSentAt', 60)
+        && isOptionalString(data, 'qrToken', 64)
+        && isOptionalBool(data, 'checkedIn')
+        && isOptionalString(data, 'checkedInAt', 60)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidRsvpInvite(data) {
+      return data.keys().hasAll(['code', 'workspaceId', 'allowedUids', 'guestId', 'name', 'type', 'rsvp', 'locked', 'invitationActive', 'updatedAt'])
+        && data.keys().hasOnly([
+          'code', 'workspaceId', 'allowedUids', 'guestId', 'name', 'type', 'table',
+          'phoneHash', 'rsvp', 'rsvpDate', 'rsvpTime', 'message', 'locked',
+          'invitationActive', 'qrToken', 'expiresAt', 'updatedAt'
+        ])
+        && isValidId(data.code) && data.code.size() >= 3 && data.code.size() <= 30
+        && hasValidWorkspaceMeta(data)
+        && isValidId(data.guestId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+        && data.type in ['Singleton', 'Couple', 'Mariés', 'Maries']
+        && isOptionalString(data, 'table', 80)
+        && isOptionalString(data, 'phoneHash', 128)
+        && data.rsvp in ['Oui', 'Non', 'En attente']
+        && isOptionalString(data, 'rsvpDate', 30)
+        && isOptionalString(data, 'rsvpTime', 30)
+        && isOptionalString(data, 'message', 500)
+        && data.locked is bool
+        && data.invitationActive is bool
+        && isOptionalString(data, 'qrToken', 64)
+        && (!('expiresAt' in data) || data.expiresAt is timestamp)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidTableElement(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'allowedUids', 'name', 'shape', 'capacity', 'x', 'y', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'workspaceId', 'allowedUids', 'name', 'shape', 'capacity', 'isCoupleTable',
+          'x', 'y', 'rotation', 'w', 'h', 'color', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && hasValidWorkspaceMeta(data)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.shape in ['round', 'oval', 'rect', 'imperial', 'couple', 'dance', 'stage', 'bar', 'buffet', 'photobooth', 'lounge', 'plant']
+        && data.capacity is number && data.capacity >= 0 && data.capacity <= 30
+        && isOptionalBool(data, 'isCoupleTable')
+        && data.x is number && data.x >= 0 && data.x <= 5000
+        && data.y is number && data.y >= 0 && data.y <= 5000
+        && (!('rotation' in data) || (data.rotation is number && data.rotation >= -360 && data.rotation <= 360))
+        && (!('w' in data) || (data.w is number && data.w >= 20 && data.w <= 1000))
+        && (!('h' in data) || (data.h is number && data.h >= 20 && data.h <= 1000))
+        && isOptionalString(data, 'color', 30)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidBudgetExpense(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'allowedUids', 'name', 'category', 'amount', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'allowedUids', 'name', 'category', 'amount', 'updatedAt'])
+        && isValidId(data.id)
+        && hasValidWorkspaceMeta(data)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.amount is number && data.amount >= 0 && data.amount <= 100000000
+        && data.updatedAt == request.time;
+    }
+
+    function isValidBudgetPlanned(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'allowedUids', 'amount', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'allowedUids', 'amount', 'updatedAt'])
+        && isValidId(data.id)
+        && hasValidWorkspaceMeta(data)
+        && data.amount is number && data.amount >= 0 && data.amount <= 100000000
+        && data.updatedAt == request.time;
+    }
+
+    function isValidInvoice(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'allowedUids', 'vendor', 'total', 'remaining', 'status', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'allowedUids', 'vendor', 'category', 'due', 'total', 'remaining', 'status', 'updatedAt'])
+        && isValidId(data.id)
+        && hasValidWorkspaceMeta(data)
+        && data.vendor is string && data.vendor.size() >= 1 && data.vendor.size() <= 140
+        && isOptionalString(data, 'category', 60)
+        && isOptionalString(data, 'due', 60)
+        && data.total is number && data.total >= 0 && data.total <= 100000000
+        && data.remaining is number && data.remaining >= 0 && data.remaining <= data.total
+        && data.status in ['Acompte', 'Payée', 'En retard']
+        && data.updatedAt == request.time;
+    }
+
+    function isValidProvider(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'allowedUids', 'name', 'status', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'allowedUids', 'name', 'category', 'status', 'phone', 'notes', 'updatedAt'])
+        && isValidId(data.id)
+        && hasValidWorkspaceMeta(data)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+        && isOptionalString(data, 'category', 60)
+        && data.status in ['Confirmé', 'À relancer']
+        && isOptionalString(data, 'phone', 40)
+        && isOptionalString(data, 'notes', 800)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidConsumptionItem(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'allowedUids', 'name', 'unit', 'planned', 'consumed', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'allowedUids', 'name', 'category', 'unit', 'planned', 'consumed', 'updatedAt'])
+        && isValidId(data.id)
+        && hasValidWorkspaceMeta(data)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+        && isOptionalString(data, 'category', 60)
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 40
+        && data.planned is number && data.planned >= 0 && data.planned <= 1000000
+        && data.consumed is number && data.consumed >= 0 && data.consumed <= 1000000
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCheckinLog(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'allowedUids', 'time', 'code', 'guest', 'result', 'createdAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'allowedUids', 'time', 'code', 'guest', 'table', 'result', 'payload', 'createdAt'])
+        && isValidId(data.id)
+        && hasValidWorkspaceMeta(data)
+        && data.time is string && data.time.size() >= 1 && data.time.size() <= 30
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 60
+        && data.guest is string && data.guest.size() >= 1 && data.guest.size() <= 140
+        && isOptionalString(data, 'table', 80)
+        && data.result is string && data.result.size() >= 1 && data.result.size() <= 80
+        && isOptionalString(data, 'payload', 200)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCustomCategory(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'allowedUids', 'scope', 'label', 'order', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'allowedUids', 'scope', 'label', 'color', 'order', 'updatedAt'])
+        && isValidId(data.id)
+        && hasValidWorkspaceMeta(data)
+        && data.scope in ['guests', 'budget', 'providers', 'invoices', 'consumption']
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 60
+        && isOptionalString(data, 'color', 30)
+        && data.order is number && data.order >= 0 && data.order <= 500
+        && data.updatedAt == request.time;
+    }
+
+    // =====================================================
+    // 4. COLLECTION MATCH BLOCKS (Complete Coverage)
+    // =====================================================
+
+    // Connection health check endpoint (no PII)
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // Collaborator Admin Registry
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isAdmin() || (isVerifiedUser() && request.auth.uid == adminId));
+      allow list: if canListWorkspaceDoc();
+      allow create: if isValidId(adminId) && isAdmin() && isValidAdminUser(incoming())
+        && incoming().uid == adminId && incoming().createdAt == request.time;
+      allow update: if isValidId(adminId) && isValidAdminUser(incoming())
+        && isAdmin() && incoming().uid == existing().uid && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'role', 'allowedUids']);
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+
+    // Global Settings (Admin-only due to notification keys & webhook)
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && isAdmin();
+      allow list: if canListWorkspaceDoc();
+      allow create: if isValidId(settingId) && isAdmin() && isValidSettings(incoming()) && incoming().id == settingId;
+      allow update: if isValidId(settingId) && isValidSettings(incoming()) && (
+        isAdmin()
+          && incoming().id == settingId
+          && (!('id' in existing()) || incoming().id == existing().id)
+          && (!('workspaceId' in existing()) || incoming().workspaceId == existing().workspaceId)
+          && incoming().diff(existing()).addedKeys().hasOnly([
+            'id', 'workspaceId', 'allowedUids', 'coupleNames', 'eventDate', 'eventDay', 'eventTime',
+            'heroTitle', 'heroSubtitle', 'venue', 'address', 'venueLat', 'venueLng', 'venuePlaceId',
+            'timezone', 'photoUrl', 'venuePhotoUrl', 'ceremonyTime', 'ceremonyPlace', 'ceremonyAddress',
+            'ceremonyLat', 'ceremonyLng', 'partyTime', 'partyPlace', 'partyAddress', 'inviteText1',
+            'inviteText2', 'footerText', 'emailEnabled', 'notifySound', 'entranceSound', 'emailProvider',
+            'emailNotifyTo', 'emailPublicKey', 'emailServiceId', 'emailTemplateId', 'emailWebhookUrl',
+            'updatedAt'
+          ])
+          && incoming().diff(existing()).changedKeys().hasOnly([
+            'allowedUids', 'coupleNames', 'eventDate', 'eventDay', 'eventTime',
+            'heroTitle', 'heroSubtitle', 'venue', 'address', 'venueLat', 'venueLng', 'venuePlaceId',
+            'timezone', 'photoUrl', 'venuePhotoUrl', 'ceremonyTime', 'ceremonyPlace', 'ceremonyAddress',
+            'ceremonyLat', 'ceremonyLng', 'partyTime', 'partyPlace', 'partyAddress', 'inviteText1',
+            'inviteText2', 'footerText', 'emailEnabled', 'notifySound', 'entranceSound', 'emailProvider',
+            'emailNotifyTo', 'emailPublicKey', 'emailServiceId', 'emailTemplateId', 'emailWebhookUrl',
+            'updatedAt'
+          ])
+      );
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    // Non-PII Public Event Info (single doc 'main' readable on ?rsvp= link)
+    match /publicEvent/{eventId} {
+      allow get: if eventId == 'main';
+      allow list: if false;
+      allow create: if eventId == 'main' && isAdmin() && isValidPublicEvent(incoming());
+      allow update: if eventId == 'main' && isValidPublicEvent(incoming()) && (
+        isAdmin()
+          && incoming().diff(existing()).addedKeys().hasOnly([
+            'id', 'coupleNames', 'eventDate', 'eventDay', 'venue', 'address', 'venueLat', 'venueLng',
+            'ceremonyTime', 'ceremonyPlace', 'ceremonyAddress', 'ceremonyLat', 'ceremonyLng',
+            'partyTime', 'partyPlace', 'partyAddress', 'photoUrl', 'venuePhotoUrl', 'inviteText1', 'inviteText2',
+            'footerText', 'updatedAt'
+          ])
+          && incoming().diff(existing()).changedKeys().hasOnly([
+            'coupleNames', 'eventDate', 'eventDay', 'venue', 'address', 'venueLat', 'venueLng',
+            'ceremonyTime', 'ceremonyPlace', 'ceremonyAddress', 'ceremonyLat', 'ceremonyLng',
+            'partyTime', 'partyPlace', 'partyAddress', 'photoUrl', 'venuePhotoUrl', 'inviteText1', 'inviteText2',
+            'footerText', 'updatedAt'
+          ])
+      );
+      allow delete: if eventId == 'main' && isAdmin();
+    }
+
+    // Wedding Day Timeline
+    match /programs/{programId} {
+      allow get: if isValidId(programId) && isAdmin();
+      allow list: if canListWorkspaceDoc();
+      allow create: if isValidId(programId) && isAdmin() && isValidProgramItem(incoming()) && incoming().id == programId;
+      allow update: if isValidId(programId) && isValidProgramItem(incoming()) && (
+        isAdmin() && incoming().id == existing().id && incoming().workspaceId == existing().workspaceId
+          && incoming().diff(existing()).affectedKeys().hasOnly(['allowedUids', 'time', 'label', 'order', 'updatedAt'])
+      );
+      allow delete: if isValidId(programId) && isAdmin();
+    }
+
+    // Guest Directory (Strict Admin-Only PII)
+    match /guests/{guestId} {
+      allow get: if isValidId(guestId) && isAdmin();
+      allow list: if canListWorkspaceDoc();
+      allow create: if isValidId(guestId) && isAdmin() && isValidGuest(incoming()) && incoming().id == guestId;
+      allow update: if isValidId(guestId) && isValidGuest(incoming()) && (
+        isAdmin() && incoming().id == existing().id && incoming().workspaceId == existing().workspaceId
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'allowedUids', 'code', 'name', 'phone', 'type', 'category', 'table',
+            'rsvp', 'rsvpDate', 'rsvpTime', 'message', 'locked', 'invitationActive',
+            'invitationSent', 'invitationSentAt', 'linkSent', 'linkSentAt', 'qrToken',
+            'checkedIn', 'checkedInAt', 'updatedAt'
+          ])
+      );
+      allow delete: if isValidId(guestId) && isAdmin();
+    }
+
+    // Public-Safe Single-Record RSVP Lookup & One-Time Locked Response
+    match /rsvpInvites/{inviteCode} {
+      allow get: if isValidId(inviteCode);
+      allow list: if canListWorkspaceDoc();
+      allow create: if isValidId(inviteCode) && isAdmin() && isValidRsvpInvite(incoming()) && incoming().code == inviteCode;
+      allow update: if isValidId(inviteCode) && isValidRsvpInvite(incoming()) && (
+        (
+          isAdmin()
+          && incoming().code == existing().code
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'allowedUids', 'guestId', 'name', 'type', 'table', 'phoneHash',
+            'rsvp', 'rsvpDate', 'rsvpTime', 'message', 'locked',
+            'invitationActive', 'qrToken', 'expiresAt', 'updatedAt'
+          ])
+        )
+        || (
+          // Action: Guest One-Time RSVP Submission (terminal lock + 2-day pre-wedding expiration)
+          existing().locked == false
+          && (!('expiresAt' in existing()) || request.time < existing().expiresAt)
+          && incoming().locked == true
+          && incoming().rsvp in ['Oui', 'Non']
+          && incoming().invitationActive == (incoming().rsvp == 'Oui')
+          && incoming().code == existing().code
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().guestId == existing().guestId
+          && incoming().name == existing().name
+          && incoming().type == existing().type
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'rsvp', 'message', 'locked', 'invitationActive', 'rsvpDate', 'rsvpTime', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isValidId(inviteCode) && isAdmin();
+    }
+
+    // Floor Plan Tables & Elements
+    match /tables/{tableId} {
+      allow get: if isValidId(tableId) && isAdmin();
+      allow list: if canListWorkspaceDoc();
+      allow create: if isValidId(tableId) && isAdmin() && isValidTableElement(incoming()) && incoming().id == tableId;
+      allow update: if isValidId(tableId) && isValidTableElement(incoming()) && (
+        isAdmin() && incoming().id == existing().id && incoming().workspaceId == existing().workspaceId
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'allowedUids', 'name', 'shape', 'capacity', 'isCoupleTable',
+            'x', 'y', 'rotation', 'w', 'h', 'color', 'updatedAt'
+          ])
+      );
+      allow delete: if isValidId(tableId) && isAdmin();
+    }
+
+    // Budget Expenses
+    match /budget/{expenseId} {
+      allow get: if isValidId(expenseId) && isAdmin();
+      allow list: if canListWorkspaceDoc();
+      allow create: if isValidId(expenseId) && isAdmin() && isValidBudgetExpense(incoming()) && incoming().id == expenseId;
+      allow update: if isValidId(expenseId) && isValidBudgetExpense(incoming()) && (
+        isAdmin() && incoming().id == existing().id && incoming().workspaceId == existing().workspaceId
+          && incoming().diff(existing()).affectedKeys().hasOnly(['allowedUids', 'name', 'category', 'amount', 'updatedAt'])
+      );
+      allow delete: if isValidId(expenseId) && isAdmin();
+    }
+
+    // Planned Total Budget
+    match /budgetPlanned/{plannedId} {
+      allow get: if isValidId(plannedId) && isAdmin();
+      allow list: if canListWorkspaceDoc();
+      allow create: if isValidId(plannedId) && isAdmin() && isValidBudgetPlanned(incoming()) && incoming().id == plannedId;
+      allow update: if isValidId(plannedId) && isValidBudgetPlanned(incoming()) && (
+        isAdmin() && incoming().id == existing().id && incoming().workspaceId == existing().workspaceId
+          && incoming().diff(existing()).affectedKeys().hasOnly(['allowedUids', 'amount', 'updatedAt'])
+      );
+      allow delete: if isValidId(plannedId) && isAdmin();
+    }
+
+    // Invoices
+    match /invoices/{invoiceId} {
+      allow get: if isValidId(invoiceId) && isAdmin();
+      allow list: if canListWorkspaceDoc();
+      allow create: if isValidId(invoiceId) && isAdmin() && isValidInvoice(incoming()) && incoming().id == invoiceId;
+      allow update: if isValidId(invoiceId) && isValidInvoice(incoming()) && (
+        isAdmin() && incoming().id == existing().id && incoming().workspaceId == existing().workspaceId
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'allowedUids', 'vendor', 'category', 'due', 'total', 'remaining', 'status', 'updatedAt'
+          ])
+      );
+      allow delete: if isValidId(invoiceId) && isAdmin();
+    }
+
+    // Service Providers (Admin-only PII)
+    match /providers/{providerId} {
+      allow get: if isValidId(providerId) && isAdmin();
+      allow list: if canListWorkspaceDoc();
+      allow create: if isValidId(providerId) && isAdmin() && isValidProvider(incoming()) && incoming().id == providerId;
+      allow update: if isValidId(providerId) && isValidProvider(incoming()) && (
+        isAdmin() && incoming().id == existing().id && incoming().workspaceId == existing().workspaceId
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'allowedUids', 'name', 'category', 'status', 'phone', 'notes', 'updatedAt'
+          ])
+      );
+      allow delete: if isValidId(providerId) && isAdmin();
+    }
+
+    // Consumption / Stock Items
+    match /consumption/{itemId} {
+      allow get: if isValidId(itemId) && isAdmin();
+      allow list: if canListWorkspaceDoc();
+      allow create: if isValidId(itemId) && isAdmin() && isValidConsumptionItem(incoming()) && incoming().id == itemId;
+      allow update: if isValidId(itemId) && isValidConsumptionItem(incoming()) && (
+        isAdmin() && incoming().id == existing().id && incoming().workspaceId == existing().workspaceId
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'allowedUids', 'name', 'category', 'unit', 'planned', 'consumed', 'updatedAt'
+          ])
+      );
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    // Entrance Check-In Audit Logs (Immutable once created)
+    match /checkins/{checkinId} {
+      allow get: if isValidId(checkinId) && isAdmin();
+      allow list: if canListWorkspaceDoc();
+      allow create: if isValidId(checkinId) && isAdmin() && isValidCheckinLog(incoming())
+        && incoming().id == checkinId && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(checkinId) && isAdmin();
+    }
+
+    // Customizable Category Filters
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId) && isAdmin();
+      allow list: if canListWorkspaceDoc();
+      allow create: if isValidId(categoryId) && isAdmin() && isValidCustomCategory(incoming()) && incoming().id == categoryId;
+      allow update: if isValidId(categoryId) && isValidCustomCategory(incoming()) && (
+        isAdmin() && incoming().id == existing().id && incoming().workspaceId == existing().workspaceId
+          && incoming().diff(existing()).affectedKeys().hasOnly(['allowedUids', 'scope', 'label', 'color', 'order', 'updatedAt'])
+      );
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+  }
+}

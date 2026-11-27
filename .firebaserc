@@ -1,0 +1,14 @@
+{
+  "projects": {
+    "default": "ja-mariage2026"
+  },
+  "targets": {
+    "ja-mariage2026": {
+      "hosting": {
+        "ja-mariage2026": [
+          "ja-mariage2026"
+        ]
+      }
+    }
+  }
+}

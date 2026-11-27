@@ -1,0 +1,6 @@
+{
+  "name": "ACM Wedding Manager",
+  "description": "Gestion complète de mariage : invités, RSVP, plan de salle interactif, invitations PDF, budget, prestataires, contrôle d'entrée QR, Google Maps et synchronisation temps réel.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
