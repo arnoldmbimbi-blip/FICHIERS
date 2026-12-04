@@ -60,19 +60,6 @@ const NAV_SECTIONS: NavSection[] = [
   },
 ];
 
-const PAGE_TITLE_KEYS: Record<PageId, TranslationKey> = {
-  dashboard: 'nav.dashboard',
-  guests: 'nav.guests',
-  rsvp: 'nav.rsvp',
-  seating: 'nav.seating',
-  budget: 'nav.budget',
-  invoices: 'nav.invoices',
-  providers: 'nav.providers',
-  consumption: 'nav.consumption',
-  entrance: 'nav.entrance',
-  settings: 'nav.settings',
-};
-
 interface LayoutProps {
   activePage: PageId;
   onNavigate: (page: PageId) => void;
@@ -105,7 +92,15 @@ export function Layout({ activePage, onNavigate, quotaExceeded, children }: Layo
     }
   });
   const [notifOpen, setNotifOpen] = useState(false);
+  const [now, setNow] = useState(() => new Date());
   const notifRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNow(new Date());
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     try {
@@ -150,7 +145,19 @@ export function Layout({ activePage, onNavigate, quotaExceeded, children }: Layo
     [guests, unseenRsvpIds],
   );
 
-  const pageLabel = t(PAGE_TITLE_KEYS[activePage] || 'nav.dashboard');
+  const locale = lang === 'en' ? 'en-GB' : 'fr-FR';
+  const rawDate = now.toLocaleDateString(locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+  const formattedDate = rawDate.charAt(0).toUpperCase() + rawDate.slice(1);
+  const formattedTime = now.toLocaleTimeString(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
 
   return (
     <div className="min-h-dvh flex flex-col acm-canvas text-[#171515] dark:text-[#F4EDE5]">
@@ -356,17 +363,12 @@ export function Layout({ activePage, onNavigate, quotaExceeded, children }: Layo
               >
                 <Menu className="h-5 w-5" aria-hidden="true" />
               </button>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-luxury-title text-sm sm:text-base font-bold text-[#171515] dark:text-[#F4EDE5] truncate">
-                    {pageLabel}
-                  </span>
-                  <span className="hidden md:inline-flex items-center rounded-lg border border-[#B88952]/35 bg-[#B88952]/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#8F6534] dark:text-[#D9B8A7] shrink-0">
-                    {settings.coupleNames || 'Jennifer & Arnold'}
-                  </span>
-                </div>
-                <span className="text-[11px] text-[#6D5145] dark:text-[#D9B8A7]/75 hidden sm:block truncate">
-                  {settings.eventDate} · {settings.venue}
+              <div className="flex flex-col items-start min-w-0 gap-0.5">
+                <span className="inline-flex items-center rounded-lg border border-[#B88952]/35 bg-[#B88952]/10 px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-[#8F6534] dark:text-[#D9B8A7] truncate max-w-full">
+                  {settings.coupleNames || 'Jennifer & Arnold'}
+                </span>
+                <span className="text-[11px] font-medium text-[#6D5145] dark:text-[#D9B8A7]/80 truncate tabular-nums max-w-full">
+                  {formattedTime} · {formattedDate}
                 </span>
               </div>
             </div>
