@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { FolderPlus, Pencil, Plus, Search, Tag, Trash2, X } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 import { useWedding } from '../context/WeddingContext';
 import { CategoryScope, CustomCategory } from '../types';
 
@@ -19,16 +21,19 @@ export function CategoryFilterBar({
   scope,
   searchValue,
   onSearchChange,
-  searchPlaceholder = 'Rechercher...',
+  searchPlaceholder,
   selectedCategory,
   onCategoryChange,
   extraRight,
 }: CategoryFilterBarProps) {
   const { categories, upsertCategory, deleteCategory, showToast } = useWedding();
+  const { t } = useLanguage();
   const [managerOpen, setManagerOpen] = useState(false);
   const [editing, setEditing] = useState<CustomCategory | null>(null);
   const [labelInput, setLabelInput] = useState('');
   const [colorInput, setColorInput] = useState('#c9a227');
+
+  const resolvedPlaceholder = searchPlaceholder || t('common.search');
 
   const scopedCategories = categories
     .filter((c) => c.scope === scope)
@@ -59,7 +64,7 @@ export function CategoryFilterBar({
       color: colorInput,
       order: editing?.order ?? scopedCategories.length + 1,
     });
-    showToast(editing ? 'Catégorie mise à jour' : 'Catégorie ajoutée et synchronisée', 'success');
+    showToast(editing ? t('cat.updated') : t('cat.added'), 'success');
     setEditing(null);
     setLabelInput('');
   };
@@ -76,8 +81,8 @@ export function CategoryFilterBar({
             type="search"
             value={searchValue}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder={searchPlaceholder}
-            aria-label={searchPlaceholder}
+            placeholder={resolvedPlaceholder}
+            aria-label={resolvedPlaceholder}
             className="w-full min-h-[44px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#1b1916] pl-10 pr-4 py-2 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:border-[#c9a227] focus:outline-none transition"
           />
         </div>
@@ -85,23 +90,23 @@ export function CategoryFilterBar({
       </div>
 
       {/* Customizable category filter bar */}
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtres par catégorie">
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('cat.filtersAria')}>
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 mr-1">
           <Tag className="h-3.5 w-3.5" aria-hidden="true" />
-          Catégories :
+          {t('cat.title')}
         </span>
 
         <button
           type="button"
           onClick={() => onCategoryChange('ALL')}
           aria-pressed={selectedCategory === 'ALL'}
-          className={`min-h-[36px] rounded-lg px-3 py-1.5 text-xs font-semibold border transition cursor-pointer ${
+          className={`min-h-[36px] rounded-xl px-3 py-1.5 text-xs font-semibold border transition-all duration-150 cursor-pointer active:scale-[0.97] ${
             selectedCategory === 'ALL'
-              ? 'bg-stone-900 text-white border-stone-900 dark:bg-[#c9a227] dark:text-stone-950 dark:border-[#c9a227]'
+              ? 'bg-stone-900 text-white border-stone-900 dark:bg-[#c9a227] dark:text-stone-950 dark:border-[#c9a227] shadow-xs'
               : 'bg-white dark:bg-[#1b1916] text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700 hover:border-[#c9a227]'
           }`}
         >
-          Toutes
+          {t('cat.all')}
         </button>
 
         {scopedCategories.map((cat) => {
@@ -112,9 +117,9 @@ export function CategoryFilterBar({
               type="button"
               onClick={() => onCategoryChange(active ? 'ALL' : cat.label)}
               aria-pressed={active}
-              className={`min-h-[36px] inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold border transition cursor-pointer ${
+              className={`min-h-[36px] inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold border transition-all duration-150 cursor-pointer active:scale-[0.97] ${
                 active
-                  ? 'bg-stone-900 text-white border-stone-900 dark:bg-[#c9a227] dark:text-stone-950 dark:border-[#c9a227]'
+                  ? 'bg-stone-900 text-white border-stone-900 dark:bg-[#c9a227] dark:text-stone-950 dark:border-[#c9a227] shadow-xs'
                   : 'bg-white dark:bg-[#1b1916] text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700 hover:border-[#c9a227]'
               }`}
             >
@@ -131,120 +136,133 @@ export function CategoryFilterBar({
         <button
           type="button"
           onClick={openCreate}
-          className="min-h-[36px] inline-flex items-center gap-1 rounded-lg border border-dashed border-[#c9a227]/70 bg-[#c9a227]/10 px-3 py-1.5 text-xs font-semibold text-stone-800 dark:text-[#e8d48b] hover:bg-[#c9a227]/20 transition cursor-pointer"
+          className="min-h-[36px] inline-flex items-center gap-1.5 rounded-xl border border-dashed border-[#c9a227]/70 bg-[#c9a227]/10 px-3 py-1.5 text-xs font-semibold text-stone-800 dark:text-[#e8d48b] hover:bg-[#c9a227]/20 active:scale-[0.97] transition-all cursor-pointer"
         >
           <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
-          Personnaliser
+          {t('cat.customize')}
         </button>
       </div>
 
-      {managerOpen && (
-        <div
-          className="fixed inset-0 z-[1300] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="cat-manager-title"
-        >
-          <div className="w-full max-w-md rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] p-6 shadow-2xl">
-            <div className="flex items-center justify-between mb-4">
-              <h2 id="cat-manager-title" className="text-base font-bold text-stone-900 dark:text-stone-100">
-                Catégories personnalisées
-              </h2>
-              <button
-                type="button"
-                onClick={() => setManagerOpen(false)}
-                aria-label="Fermer"
-                className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveCategory} className="space-y-3 mb-5">
-              <div>
-                <label className="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">
-                  {editing ? 'Modifier le nom' : 'Nouvelle catégorie'}
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    required
-                    maxLength={50}
-                    value={labelInput}
-                    onChange={(e) => setLabelInput(e.target.value)}
-                    placeholder="Ex: Famille élargie, VIP, Traiteur..."
-                    className="flex-1 min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm text-stone-900 dark:text-stone-100"
-                  />
-                  <button
-                    type="submit"
-                    className="min-h-[42px] inline-flex items-center gap-1 rounded-xl bg-stone-900 dark:bg-[#c9a227] px-4 text-sm font-semibold text-white dark:text-stone-950 cursor-pointer"
-                  >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    {editing ? 'OK' : 'Ajouter'}
-                  </button>
-                </div>
+      <AnimatePresence>
+        {managerOpen && (
+          <motion.div
+            key="cat-modal-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            className="fixed inset-0 z-[1300] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cat-manager-title"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ duration: 0.18, ease: 'easeOut' }}
+              className="w-full max-w-md rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] p-6 shadow-2xl"
+            >
+              <div className="flex items-center justify-between mb-4">
+                <h2 id="cat-manager-title" className="text-base font-bold text-stone-900 dark:text-stone-100">
+                  {t('cat.modalTitle')}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setManagerOpen(false)}
+                  aria-label={t('common.close')}
+                  className="btn-icon !min-h-[34px] !min-w-[34px]"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-stone-500 dark:text-stone-400">Couleur :</span>
-                {SWATCH_COLORS.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setColorInput(c)}
-                    aria-label={`Choisir la couleur ${c}`}
-                    className={`h-6 w-6 rounded-full border-2 transition cursor-pointer ${
-                      colorInput === c ? 'border-stone-900 dark:border-white scale-110' : 'border-transparent'
-                    }`}
-                    style={{ backgroundColor: c }}
-                  />
-                ))}
-              </div>
-            </form>
 
-            <div className="max-h-56 overflow-y-auto divide-y divide-stone-100 dark:divide-stone-800 border-t border-stone-100 dark:border-stone-800 pt-2">
-              {scopedCategories.length === 0 ? (
-                <p className="py-4 text-center text-sm text-stone-500">Aucune catégorie personnalisée.</p>
-              ) : (
-                scopedCategories.map((cat) => (
-                  <div key={cat.id} className="flex items-center justify-between py-2.5 gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className="h-3 w-3 rounded-full shrink-0"
-                        style={{ backgroundColor: cat.color || '#c9a227' }}
-                      />
-                      <span className="text-sm font-medium text-stone-800 dark:text-stone-200 truncate">
-                        {cat.label}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => openEdit(cat)}
-                        aria-label={`Renommer ${cat.label}`}
-                        className="p-2 rounded-lg text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
-                      >
-                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await deleteCategory(cat.id);
-                          if (selectedCategory === cat.label) onCategoryChange('ALL');
-                          showToast('Catégorie supprimée', 'info');
-                        }}
-                        aria-label={`Supprimer ${cat.label}`}
-                        className="p-2 rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
+              <form onSubmit={handleSaveCategory} className="space-y-3 mb-5">
+                <div>
+                  <label className="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">
+                    {editing ? t('cat.editName') : t('cat.newName')}
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      required
+                      maxLength={50}
+                      value={labelInput}
+                      onChange={(e) => setLabelInput(e.target.value)}
+                      placeholder={t('cat.placeholder')}
+                      className="flex-1 min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm text-stone-900 dark:text-stone-100"
+                    />
+                    <button
+                      type="submit"
+                      className="btn-primary !min-h-[42px]"
+                    >
+                      <Plus className="h-4 w-4" aria-hidden="true" />
+                      {editing ? t('common.ok') : t('common.add')}
+                    </button>
                   </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-stone-500 dark:text-stone-400">{t('cat.color')}</span>
+                  {SWATCH_COLORS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setColorInput(c)}
+                      aria-label={t('cat.pickColorAria', { color: c })}
+                      className={`h-6 w-6 rounded-full border-2 transition cursor-pointer ${
+                        colorInput === c ? 'border-stone-900 dark:border-white scale-110' : 'border-transparent'
+                      }`}
+                      style={{ backgroundColor: c }}
+                    />
+                  ))}
+                </div>
+              </form>
+
+              <div className="max-h-56 overflow-y-auto divide-y divide-stone-100 dark:divide-stone-800 border-t border-stone-100 dark:border-stone-800 pt-2">
+                {scopedCategories.length === 0 ? (
+                  <p className="py-4 text-center text-sm text-stone-500">{t('cat.empty')}</p>
+                ) : (
+                  scopedCategories.map((cat) => (
+                    <div key={cat.id} className="flex items-center justify-between py-2.5 gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className="h-3 w-3 rounded-full shrink-0"
+                          style={{ backgroundColor: cat.color || '#c9a227' }}
+                        />
+                        <span className="text-sm font-medium text-stone-800 dark:text-stone-200 truncate">
+                          {cat.label}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(cat)}
+                          aria-label={t('cat.renameAria', { label: cat.label })}
+                          className="btn-icon !min-h-[34px] !min-w-[34px]"
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await deleteCategory(cat.id);
+                            if (selectedCategory === cat.label) onCategoryChange('ALL');
+                            showToast(t('cat.deleted'), 'info');
+                          }}
+                          aria-label={t('cat.deleteAria', { label: cat.label })}
+                          className="p-2 rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 active:scale-95 transition cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

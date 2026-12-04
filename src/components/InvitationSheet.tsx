@@ -3,10 +3,15 @@ import QRCode from 'qrcode';
 import { jsPDF } from 'jspdf';
 import { domToCanvas } from 'modern-screenshot';
 import { buildQRPayload, Guest, parseEventDateParts, PublicEventInfo, WeddingSettings } from '../types';
+import { useLanguage } from '../context/LanguageContext';
+import { Language, translate, translateGuestType } from '../i18n/translations';
 
 export const MODEL_INVITE_ASSET = '/assets/aistudio/20112026_invit_4d9bc802.jpg';
 
-const WEEK_DAYS_SHORT = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+const WEEK_DAYS_BY_LANG: Record<Language, string[]> = {
+  fr: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'],
+  en: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+};
 
 export function buildMonthGridMondayFirst(year: number, month1to12: number): Array<number | null> {
   const firstDay = new Date(year, month1to12 - 1, 1);
@@ -85,19 +90,21 @@ function getDefaultModelPhotos() {
 async function waitForImagesLoaded(container: HTMLElement): Promise<void> {
   const imgs = Array.from(container.querySelectorAll('img'));
   await Promise.all(
-    imgs.map(
-      (img) =>
-        new Promise<void>((resolve) => {
-          if (img.complete && img.naturalWidth > 0) {
-            resolve();
-            return;
-          }
-          const done = () => resolve();
-          img.addEventListener('load', done, { once: true });
-          img.addEventListener('error', done, { once: true });
-          window.setTimeout(done, 1500);
-        }),
-    ),
+    imgs.map(async (img) => {
+      await new Promise<void>((resolve) => {
+        if (img.complete && img.naturalWidth > 0) {
+          resolve();
+          return;
+        }
+        const done = () => resolve();
+        img.addEventListener('load', done, { once: true });
+        img.addEventListener('error', done, { once: true });
+        window.setTimeout(done, 1800);
+      });
+      if (typeof img.decode === 'function') {
+        await img.decode().catch(() => undefined);
+      }
+    }),
   );
 }
 
@@ -111,20 +118,32 @@ async function captureExactSheetCanvas(sheetElement: HTMLElement): Promise<HTMLC
   await getDefaultModelPhotos();
   await waitForImagesLoaded(sheetElement);
 
+  const renderedWidth = Math.max(
+    320,
+    sheetElement.offsetWidth || Math.round(sheetElement.getBoundingClientRect().width) || 420,
+  );
+
   const wrapper = document.createElement('div');
   wrapper.style.position = 'fixed';
   wrapper.style.left = '-10000px';
   wrapper.style.top = '0';
-  wrapper.style.width = '420px';
+  wrapper.style.width = `${renderedWidth}px`;
+  wrapper.style.height = 'auto';
+  wrapper.style.overflow = 'visible';
   wrapper.style.backgroundColor = '#ffffff';
+  wrapper.style.colorScheme = 'light';
   wrapper.style.zIndex = '-1';
   wrapper.style.pointerEvents = 'none';
 
   const clone = sheetElement.cloneNode(true) as HTMLElement;
-  clone.style.width = '420px';
+  clone.style.width = `${renderedWidth}px`;
   clone.style.maxWidth = 'none';
   clone.style.margin = '0';
+  clone.style.height = 'auto';
+  clone.style.maxHeight = 'none';
+  clone.style.transform = 'none';
   clone.style.boxShadow = 'none';
+  clone.style.colorScheme = 'light';
   wrapper.appendChild(clone);
   document.body.appendChild(wrapper);
 
@@ -133,13 +152,27 @@ async function captureExactSheetCanvas(sheetElement: HTMLElement): Promise<HTMLC
     await new Promise<void>((resolve) =>
       requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
     );
-    const canvas = await domToCanvas(clone, {
-      scale: 3,
-      width: 420,
-      height: clone.scrollHeight,
-      backgroundColor: '#ffffff',
-    });
-    return canvas;
+    const targetHeight = Math.max(
+      clone.scrollHeight,
+      Math.ceil(clone.getBoundingClientRect().height),
+    );
+
+    try {
+      return await domToCanvas(clone, {
+        scale: 2.5,
+        width: renderedWidth,
+        height: targetHeight,
+        backgroundColor: '#ffffff',
+      });
+    } catch {
+      return await domToCanvas(clone, {
+        scale: 1.5,
+        width: renderedWidth,
+        height: targetHeight,
+        backgroundColor: '#ffffff',
+        font: false,
+      });
+    }
   } finally {
     wrapper.remove();
   }
@@ -148,6 +181,7 @@ async function captureExactSheetCanvas(sheetElement: HTMLElement): Promise<HTMLC
 export interface GenerateInvitationPdfOptions {
   sheetElement?: HTMLElement | null;
   save?: boolean;
+  lang?: Language;
 }
 
 export interface GeneratedPdfResult {
@@ -163,6 +197,7 @@ export async function generateSinglePageInvitationPdf(
   const safeName = (guest.name || 'invite').replace(/[^a-zA-Z0-9_-]/g, '_');
   const filename = `Invitation-${guest.code}-${safeName}.pdf`;
   const shouldSave = options?.save !== false;
+  const pdfLang: Language = options?.lang || 'fr';
 
   // 1. Primary path: 100% pixel-identical capture of the displayed InvitationSheet
   if (options?.sheetElement) {
@@ -238,12 +273,12 @@ export async function generateSinglePageInvitationPdf(
   pdf.setFont('times', 'bold');
   pdf.setFontSize(26);
   pdf.setTextColor(125, 10, 10);
-  pdf.text('Invitation', cx, 19, { align: 'center' });
-  pdf.text('Mariage', cx, 29, { align: 'center' });
+  pdf.text(translate(pdfLang, 'sheet.invitation'), cx, 19, { align: 'center' });
+  pdf.text(translate(pdfLang, 'sheet.wedding'), cx, 29, { align: 'center' });
   pdf.setFont('times', 'italic');
   pdf.setFontSize(20);
   pdf.setTextColor(26, 24, 22);
-  pdf.text('Réligieux', cx, 38, { align: 'center' });
+  pdf.text(translate(pdfLang, 'sheet.religious'), cx, 38, { align: 'center' });
 
   let y = 44;
   if (topPhoto) {
@@ -330,7 +365,7 @@ export async function generateSinglePageInvitationPdf(
   pdf.setFont('helvetica', 'bold');
   pdf.setFontSize(8.5);
   pdf.setTextColor(255, 255, 255);
-  WEEK_DAYS_SHORT.forEach((wd, i) => {
+  WEEK_DAYS_BY_LANG[pdfLang].forEach((wd, i) => {
     pdf.text(wd, calX + 4 + i * cellW + cellW / 2, y + 7.2, { align: 'center' });
   });
 
@@ -379,7 +414,7 @@ export async function generateSinglePageInvitationPdf(
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(10.5);
   pdf.setTextColor(255, 255, 255);
-  pdf.text('BENEDICTION NUPTIALE', cx, y + 34, { align: 'center' });
+  pdf.text(translate(pdfLang, 'sheet.blessing'), cx, y + 34, { align: 'center' });
 
   pdf.setFont('times', 'bold');
   pdf.setFontSize(18);
@@ -407,7 +442,7 @@ export async function generateSinglePageInvitationPdf(
 
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(10.5);
-  pdf.text('SOIREE DANSANTE', cx, y + 94, { align: 'center' });
+  pdf.text(translate(pdfLang, 'sheet.party'), cx, y + 94, { align: 'center' });
 
   pdf.setFont('times', 'bold');
   pdf.setFontSize(18);
@@ -436,7 +471,9 @@ export async function generateSinglePageInvitationPdf(
   pdf.setFontSize(9);
   pdf.setTextColor(90, 75, 62);
   pdf.text(
-    `${guest.type || 'Singleton'} • ${guest.table ? `Table ${guest.table}` : 'Table à attribuer'}`,
+    `${translateGuestType(guest.type || 'Singleton', pdfLang)} • ${
+      guest.table ? `Table ${guest.table}` : translate(pdfLang, 'sheet.tableToAssign')
+    }`,
     cx,
     y + 16.5,
     { align: 'center' },
@@ -491,12 +528,15 @@ interface InvitationSheetProps {
   guest: Pick<Guest, 'id' | 'code' | 'name' | 'type' | 'table' | 'qrToken' | 'rsvp'>;
   eventInfo: Partial<WeddingSettings & PublicEventInfo>;
   qrDataUrl?: string;
+  lang?: Language;
 }
 
 export const InvitationSheet = forwardRef<HTMLElement, InvitationSheetProps>(function InvitationSheet(
-  { guest, eventInfo, qrDataUrl },
+  { guest, eventInfo, qrDataUrl, lang: langProp },
   ref,
 ) {
+  const { lang: ctxLang } = useLanguage();
+  const effectiveLang = langProp || ctxLang;
   const [localQr, setLocalQr] = useState(qrDataUrl || '');
   const [modelPhotos, setModelPhotos] = useState<{ topPhoto: string; bottomPhoto: string }>({
     topPhoto: '',
@@ -540,6 +580,7 @@ export const InvitationSheet = forwardRef<HTMLElement, InvitationSheetProps>(fun
   return (
     <article
       ref={ref}
+      style={{ colorScheme: 'light' }}
       className="print-only-sheet mx-auto w-full max-w-[420px] bg-white text-stone-900 shadow-xl overflow-hidden relative select-text"
     >
       {/* Subtle decorative curve accent */}
@@ -566,11 +607,11 @@ export const InvitationSheet = forwardRef<HTMLElement, InvitationSheetProps>(fun
           {monogram}
         </div>
         <h3 className="font-serif-display text-3xl sm:text-4xl font-bold text-[#800000] leading-[1.05] tracking-tight">
-          Invitation
+          {translate(effectiveLang, 'sheet.invitation')}
           <br />
-          Mariage
+          {translate(effectiveLang, 'sheet.wedding')}
         </h3>
-        <div className="font-script text-3xl text-stone-900 -mt-1">Réligieux</div>
+        <div className="font-script text-3xl text-stone-900 -mt-1">{translate(effectiveLang, 'sheet.religious')}</div>
       </div>
 
       {/* Studio Portrait Photo */}
@@ -621,7 +662,7 @@ export const InvitationSheet = forwardRef<HTMLElement, InvitationSheetProps>(fun
 
         <div className="mt-3 mx-auto max-w-[300px] rounded-2xl border border-[#7d0a0a] bg-white p-3 shadow-xs">
           <div className="grid grid-cols-7 bg-[#7d0a0a] text-white text-[11px] font-semibold py-1.5 px-1 rounded-xs mb-2">
-            {WEEK_DAYS_SHORT.map((wd) => (
+            {WEEK_DAYS_BY_LANG[effectiveLang].map((wd) => (
               <span key={wd}>{wd}</span>
             ))}
           </div>
@@ -655,7 +696,9 @@ export const InvitationSheet = forwardRef<HTMLElement, InvitationSheetProps>(fun
               <path d="M10 18 L18 11 L26 18 V30 H10 Z" fill="none" stroke="white" strokeWidth="1.6" />
               <path d="M15 30 V23 H21 V30" fill="none" stroke="white" strokeWidth="1.4" />
             </svg>
-            <div className="text-xs tracking-[0.14em] uppercase font-medium">BENEDICTION NUPTIALE</div>
+            <div className="text-xs tracking-[0.14em] uppercase font-medium">
+              {translate(effectiveLang, 'sheet.blessing')}
+            </div>
             <div className="font-serif-display text-2xl font-bold">{eventInfo.ceremonyTime || "12H00'"}</div>
             <div className="text-xs font-medium">{eventInfo.ceremonyPlace || 'Eglise M.I.R.E.I'}</div>
             <div className="text-xs text-white/90">{eventInfo.ceremonyAddress}</div>
@@ -673,7 +716,9 @@ export const InvitationSheet = forwardRef<HTMLElement, InvitationSheetProps>(fun
               <circle cx="20" cy="8" r="2.2" fill="white" />
               <path d="M12 10 L9 24 M12 12 L19 14 L23 24 M19 11 L15 24" stroke="white" strokeWidth="2" strokeLinecap="round" />
             </svg>
-            <div className="text-xs tracking-[0.14em] uppercase font-medium">SOIREE DANSANTE</div>
+            <div className="text-xs tracking-[0.14em] uppercase font-medium">
+              {translate(effectiveLang, 'sheet.party')}
+            </div>
             <div className="font-serif-display text-2xl font-bold">{eventInfo.partyTime || "19H00'"}</div>
             <div className="text-xs font-medium">
               {eventInfo.partyPlace || eventInfo.venue || 'Salle des fêtes EXODUS'}
@@ -689,7 +734,8 @@ export const InvitationSheet = forwardRef<HTMLElement, InvitationSheetProps>(fun
           <div>
             <div className="text-lg font-bold text-[#4b3216]">{guest.name}</div>
             <div className="text-xs text-stone-600 mt-0.5">
-              {guest.type || 'Singleton'} • {guest.table ? `Table ${guest.table}` : 'Table à attribuer'}
+              {translateGuestType(guest.type || 'Singleton', effectiveLang)} •{' '}
+              {guest.table ? `Table ${guest.table}` : translate(effectiveLang, 'sheet.tableToAssign')}
             </div>
           </div>
 

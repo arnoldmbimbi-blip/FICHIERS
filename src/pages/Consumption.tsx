@@ -1,11 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { Minus, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useWedding } from '../context/WeddingContext';
+import { useLanguage } from '../context/LanguageContext';
 import { CategoryFilterBar } from '../components/CategoryFilterBar';
 import { ConsumptionItem } from '../types';
 
 export function Consumption() {
   const { consumption, categories, upsertConsumption, deleteConsumption, showToast, confirmAction } = useWedding();
+  const { t, lang } = useLanguage();
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [modalOpen, setModalOpen] = useState(false);
@@ -34,7 +37,7 @@ export function Consumption() {
     setEditing(null);
     setName('');
     setCategory(consCategories[0]?.label || 'Sans alcool');
-    setUnit('Bouteilles');
+    setUnit(lang === 'en' ? 'Bottles' : 'Bouteilles');
     setPlanned('100');
     setConsumed('0');
     setModalOpen(true);
@@ -57,11 +60,11 @@ export function Consumption() {
       id: editing?.id,
       name: name.trim(),
       category: category.trim(),
-      unit: unit.trim() || 'Unités',
+      unit: unit.trim() || (lang === 'en' ? 'Units' : 'Unités'),
       planned: Math.max(0, Number(planned) || 0),
       consumed: Math.max(0, Number(consumed) || 0),
     });
-    showToast(editing ? 'Article mis à jour' : 'Article ajouté', 'success');
+    showToast(editing ? t('cons.updated') : t('cons.added'), 'success');
     setModalOpen(false);
   };
 
@@ -75,20 +78,20 @@ export function Consumption() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="font-serif-display text-2xl sm:text-3xl font-bold text-stone-900 dark:text-stone-100">
-            Consommation & Stocks
+            {t('cons.title')}
           </h1>
           <p className="text-sm text-stone-600 dark:text-stone-400">
-            Suivi en direct des boissons et fournitures le jour J
+            {t('cons.subtitle')}
           </p>
         </div>
 
         <button
           type="button"
           onClick={openAdd}
-          className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl bg-stone-900 dark:bg-[#c9a227] px-4 py-2 text-sm font-semibold text-white dark:text-stone-950 cursor-pointer"
+          className="btn-primary"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
-          Ajouter un article
+          {t('cons.add')}
         </button>
       </div>
 
@@ -96,7 +99,7 @@ export function Consumption() {
         scope="consumption"
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Rechercher une boisson ou fourniture..."
+        searchPlaceholder={t('cons.searchPlaceholder')}
         selectedCategory={selectedCategory}
         onCategoryChange={setSelectedCategory}
       />
@@ -114,15 +117,15 @@ export function Consumption() {
                 <div>
                   <h2 className="text-base font-bold">{item.name}</h2>
                   <p className="text-xs text-stone-500">
-                    {item.category || 'Stock'} · {rest} {item.unit} restant(e)s
+                    {item.category || t('cons.stock')} · {t('cons.remainingUnit', { count: rest, unit: item.unit })}
                   </p>
                 </div>
                 <div className="flex gap-1">
                   <button
                     type="button"
                     onClick={() => openEdit(item)}
-                    aria-label={`Modifier ${item.name}`}
-                    className="p-2 rounded-lg text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
+                    aria-label={`${t('common.edit')} ${item.name}`}
+                    className="btn-icon text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"
                   >
                     <Pencil className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -130,17 +133,17 @@ export function Consumption() {
                     type="button"
                     onClick={async () => {
                       const ok = await confirmAction({
-                        title: `Supprimer ${item.name} ?`,
-                        message: 'Cet article sera retiré du suivi des stocks.',
+                        title: t('cons.deleteTitle', { name: item.name }),
+                        message: t('cons.deleteMsg'),
                         danger: true,
                       });
                       if (ok) {
                         await deleteConsumption(item.id);
-                        showToast('Article supprimé', 'info');
+                        showToast(t('cons.deleted'), 'info');
                       }
                     }}
-                    aria-label={`Supprimer ${item.name}`}
-                    className="p-2 rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+                    aria-label={`${t('common.delete')} ${item.name}`}
+                    className="btn-icon text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -150,7 +153,11 @@ export function Consumption() {
               <div>
                 <div className="flex justify-between text-xs font-semibold mb-1.5">
                   <span>
-                    Consommé : {item.consumed} / {item.planned} {item.unit}
+                    {t('cons.consumedLine', {
+                      consumed: item.consumed,
+                      planned: item.planned,
+                      unit: item.unit,
+                    })}
                   </span>
                   <span className="font-mono-code">{pct}%</span>
                 </div>
@@ -166,23 +173,23 @@ export function Consumption() {
                 <button
                   type="button"
                   onClick={() => adjustConsumed(item, -1)}
-                  aria-label={`Retirer 1 ${item.name}`}
-                  className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl border border-stone-200 dark:border-stone-700 hover:border-[#c9a227] cursor-pointer"
+                  aria-label={`-1 ${item.name}`}
+                  className="btn-secondary !min-h-[38px] !w-[38px] !px-0"
                 >
                   <Minus className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
                   onClick={() => adjustConsumed(item, 1)}
-                  aria-label={`Ajouter 1 ${item.name}`}
-                  className="min-h-[38px] px-3 inline-flex items-center gap-1 rounded-xl bg-stone-900 dark:bg-[#c9a227] text-white dark:text-stone-950 text-xs font-bold cursor-pointer"
+                  aria-label={`+1 ${item.name}`}
+                  className="btn-primary !min-h-[38px] !px-3 !text-xs !gap-1"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />1
                 </button>
                 <button
                   type="button"
                   onClick={() => adjustConsumed(item, 6)}
-                  className="min-h-[38px] px-3 inline-flex items-center gap-1 rounded-xl border border-stone-200 dark:border-stone-700 text-xs font-semibold hover:border-[#c9a227] cursor-pointer"
+                  className="btn-secondary !min-h-[38px] !px-3 !text-xs"
                 >
                   +6
                 </button>
@@ -192,95 +199,114 @@ export function Consumption() {
         })}
       </div>
 
-      {modalOpen && (
-        <div className="fixed inset-0 z-[1300] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4" role="dialog" aria-modal="true">
-          <form
-            onSubmit={handleSave}
-            className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1b1916] border border-stone-200 dark:border-stone-800 p-6 shadow-2xl space-y-4"
+      <AnimatePresence>
+        {modalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            className="fixed inset-0 z-[1300] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+            role="dialog"
+            aria-modal="true"
           >
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold">{editing ? "Modifier l'article" : 'Nouvel article'}</h2>
-              <button type="button" onClick={() => setModalOpen(false)} aria-label="Fermer" className="p-1.5 cursor-pointer">
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-stone-500 mb-1">Nom *</label>
-              <input
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-stone-500 mb-1">Catégorie</label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+            <motion.form
+              initial={{ opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 10 }}
+              transition={{ duration: 0.18, ease: 'easeOut' }}
+              onSubmit={handleSave}
+              className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1b1916] border border-stone-200 dark:border-stone-800 p-6 shadow-2xl space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-bold">{editing ? t('cons.editTitle') : t('cons.newTitle')}</h2>
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  aria-label={t('common.close')}
+                  className="btn-icon text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"
                 >
-                  {consCategories.map((c) => (
-                    <option key={c.id} value={c.label}>
-                      {c.label}
-                    </option>
-                  ))}
-                  <option value="Autre">Autre</option>
-                </select>
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-stone-500 mb-1">Unité</label>
+                <label className="block text-xs font-semibold text-stone-500 mb-1">{t('cons.nameReq')}</label>
                 <input
                   type="text"
                   required
-                  value={unit}
-                  onChange={(e) => setUnit(e.target.value)}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
                   className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-stone-500 mb-1">Stock prévu</label>
-                <input
-                  type="number"
-                  min={0}
-                  required
-                  value={planned}
-                  onChange={(e) => setPlanned(e.target.value)}
-                  className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-stone-500 mb-1">{t('common.category')}</label>
+                  <select
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                  >
+                    {consCategories.map((c) => (
+                      <option key={c.id} value={c.label}>
+                        {c.label}
+                      </option>
+                    ))}
+                    <option value="Autre">{t('common.other')}</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-500 mb-1">{t('cons.unit')}</label>
+                  <input
+                    type="text"
+                    required
+                    value={unit}
+                    onChange={(e) => setUnit(e.target.value)}
+                    className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-500 mb-1">{t('cons.planned')}</label>
+                  <input
+                    type="number"
+                    min={0}
+                    required
+                    value={planned}
+                    onChange={(e) => setPlanned(e.target.value)}
+                    className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-500 mb-1">{t('cons.consumed')}</label>
+                  <input
+                    type="number"
+                    min={0}
+                    required
+                    value={consumed}
+                    onChange={(e) => setConsumed(e.target.value)}
+                    className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                  />
+                </div>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-stone-500 mb-1">Consommé</label>
-                <input
-                  type="number"
-                  min={0}
-                  required
-                  value={consumed}
-                  onChange={(e) => setConsumed(e.target.value)}
-                  className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
-                />
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="btn-secondary"
+                >
+                  {t('common.cancel')}
+                </button>
+                <button
+                  type="submit"
+                  className="btn-primary"
+                >
+                  {t('common.save')}
+                </button>
               </div>
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 px-4 text-sm font-semibold cursor-pointer"
-              >
-                Annuler
-              </button>
-              <button
-                type="submit"
-                className="min-h-[42px] rounded-xl bg-stone-900 dark:bg-[#c9a227] px-4 text-sm font-semibold text-white dark:text-stone-950 cursor-pointer"
-              >
-                Enregistrer
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+            </motion.form>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -89,6 +89,16 @@ export async function testConnection(): Promise<boolean> {
 export async function sha256Digits(phone?: string): Promise<string> {
   const normalized = (phone || '').replace(/\D/g, '');
   if (!normalized) return '';
+  return sha256Raw(normalized);
+}
+
+export async function sha256Text(value?: string): Promise<string> {
+  const normalized = (value || '').trim().toUpperCase();
+  if (!normalized) return '';
+  return sha256Raw(normalized);
+}
+
+async function sha256Raw(normalized: string): Promise<string> {
   if (typeof crypto !== 'undefined' && crypto.subtle) {
     const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(normalized));
     return Array.from(new Uint8Array(buf))

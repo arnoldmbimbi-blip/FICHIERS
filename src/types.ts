@@ -78,6 +78,7 @@ export interface WeddingSettings extends WorkspaceMeta {
   emailServiceId?: string;
   emailTemplateId?: string;
   emailWebhookUrl?: string;
+  entranceAccessCode?: string;
   updatedAt?: unknown;
 }
 
@@ -103,6 +104,8 @@ export interface PublicEventInfo {
   inviteText1?: string;
   inviteText2?: string;
   footerText?: string;
+  entranceKeyHash?: string;
+  entranceSound?: boolean;
   updatedAt?: unknown;
 }
 
@@ -152,6 +155,10 @@ export interface RsvpInvite extends WorkspaceMeta {
   locked: boolean;
   invitationActive: boolean;
   qrToken?: string;
+  submittedPhoneHash?: string;
+  checkedIn?: boolean;
+  checkedInAt?: string;
+  submittedEntranceHash?: string;
   expiresAt?: unknown;
   updatedAt?: unknown;
 }
@@ -168,6 +175,7 @@ export interface TableElement extends WorkspaceMeta {
   w?: number;
   h?: number;
   color?: string;
+  locked?: boolean;
   updatedAt?: unknown;
 }
 
@@ -223,7 +231,9 @@ export interface CheckinLog extends WorkspaceMeta {
   guest: string;
   table?: string;
   result: string;
+  reason?: string;
   payload?: string;
+  submittedEntranceHash?: string;
   createdAt?: unknown;
 }
 
@@ -290,6 +300,7 @@ export const DEFAULT_SETTINGS: Omit<WeddingSettings, 'workspaceId' | 'allowedUid
   emailServiceId: '',
   emailTemplateId: '',
   emailWebhookUrl: '',
+  entranceAccessCode: 'JA2026',
 };
 
 export const DEFAULT_PROGRAMS: Array<Omit<ProgramItem, 'workspaceId' | 'allowedUids'>> = [
@@ -384,9 +395,13 @@ export const DEFAULT_CATEGORIES: Array<Omit<CustomCategory, 'workspaceId' | 'all
   { id: 'cat_c_log', scope: 'consumption', label: 'Logistique', color: '#1d4ed8', order: 3 },
 ];
 
-export function formatMoney(amount: number): string {
+export function formatMoney(amount: number, lang: 'fr' | 'en' = 'fr'): string {
   const num = Number.isFinite(amount) ? amount : 0;
-  return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(num);
+  return new Intl.NumberFormat(lang === 'en' ? 'en-US' : 'fr-FR', {
+    style: 'currency',
+    currency: 'USD',
+    maximumFractionDigits: 0,
+  }).format(num);
 }
 
 export function generateJACode(existingCodes: Set<string>): string {
@@ -447,14 +462,131 @@ export function isRsvpLinkExpired(eventDate: string, now: Date = new Date()): bo
   return now.getTime() >= getRsvpDeadlineDate(eventDate).getTime();
 }
 
-export function formatRsvpDeadline(eventDate: string): string {
+export function formatRsvpDeadline(eventDate: string, lang: 'fr' | 'en' = 'fr'): string {
   const deadline = getRsvpDeadlineDate(eventDate);
-  return deadline.toLocaleDateString('fr-FR', {
+  return deadline.toLocaleDateString(lang === 'en' ? 'en-US' : 'fr-FR', {
     day: '2-digit',
     month: 'long',
     year: 'numeric',
   });
 }
 
+export function getEventExpirationDate(eventDate: string): Date {
+  const { day, month, year } = parseEventDateParts(eventDate);
+  // L'invitation reste affichée 12h après la fin de la date de l'événement (soit le lendemain à 12h00)
+  return new Date(year, month - 1, day + 1, 12, 0, 0, 0);
+}
+
+export function isEventExpired(eventDate: string, now: Date = new Date()): boolean {
+  return now.getTime() >= getEventExpirationDate(eventDate).getTime();
+}
+
+export function formatEventExpiration(eventDate: string, lang: 'fr' | 'en' = 'fr'): string {
+  const exp = getEventExpirationDate(eventDate);
+  const datePart = exp.toLocaleDateString(lang === 'en' ? 'en-US' : 'fr-FR', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+  });
+  const timePart = exp.toLocaleTimeString(lang === 'en' ? 'en-US' : 'fr-FR', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  return lang === 'en' ? `${datePart} at ${timePart}` : `${datePart} à ${timePart}`;
+}
+
 export const PUBLIC_HOSTING_URL = 'https://ja-mariage2026.ai.studio';
+export const PUBLIC_ENTRANCE_PATH = '/controle';
+
+export function isEntranceRoute(pathname: string, search: string): boolean {
+  let decodedPath = pathname || '';
+  try {
+    decodedPath = decodeURIComponent(decodedPath);
+  } catch {
+    // keep raw
+  }
+  const normPath = decodedPath
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\/+$/, '');
+  if (
+    normPath === '/controle' ||
+    normPath === '/control' ||
+    normPath === '/entrance' ||
+    normPath === '/entree'
+  ) {
+    return true;
+  }
+  const params = new URLSearchParams(search || '');
+  if (
+    params.has('controle') ||
+    params.has('contrôle') ||
+    params.has('control') ||
+    params.has('entrance')
+  ) {
+    return true;
+  }
+  const page = (params.get('page') || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+  return page === 'controle' || page === 'control' || page === 'entrance';
+}
+
+export function normalizeGuestName(name: string): string {
+  return String(name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
+export function normalizePhoneKey(phone: string): string {
+  return String(phone || '')
+    .replace(/\D/g, '')
+    .replace(/^00/, '');
+}
+
+export function phonesMatch(rawA: string, rawB: string): boolean {
+  const a = normalizePhoneKey(rawA);
+  const b = normalizePhoneKey(rawB);
+  if (a.length < 6 || b.length < 6) return false;
+  if (a === b) return true;
+  if (a.length === 10 && a.startsWith('0') && b.length >= 11 && b.endsWith(a.slice(1))) return true;
+  if (b.length === 10 && b.startsWith('0') && a.length >= 11 && a.endsWith(b.slice(1))) return true;
+  return false;
+}
+
+export type DuplicateReason = 'identical' | 'name' | 'phone' | 'code';
+
+export function findDuplicateGuest(
+  candidate: { id?: string; name: string; phone?: string; code?: string },
+  existingGuests: Guest[],
+): { guest: Guest; reason: DuplicateReason } | null {
+  const normName = normalizeGuestName(candidate.name);
+  const normCode = (candidate.code || '').trim().toUpperCase();
+
+  for (const g of existingGuests) {
+    if (candidate.id && g.id === candidate.id) continue;
+    const sameName = Boolean(normName) && normalizeGuestName(g.name) === normName;
+    const samePhone = phonesMatch(candidate.phone || '', g.phone || '');
+    const sameCode = Boolean(normCode) && g.code.trim().toUpperCase() === normCode;
+
+    if (sameName && samePhone) {
+      return { guest: g, reason: 'identical' };
+    }
+    if (sameName) {
+      return { guest: g, reason: 'name' };
+    }
+    if (samePhone) {
+      return { guest: g, reason: 'phone' };
+    }
+    if (sameCode) {
+      return { guest: g, reason: 'code' };
+    }
+  }
+  return null;
+}
 

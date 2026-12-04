@@ -100,7 +100,7 @@ service cloud.firestore {
           'ceremonyLat', 'ceremonyLng', 'partyTime', 'partyPlace', 'partyAddress', 'inviteText1',
           'inviteText2', 'footerText', 'emailEnabled', 'notifySound', 'entranceSound', 'emailProvider',
           'emailNotifyTo', 'emailPublicKey', 'emailServiceId', 'emailTemplateId', 'emailWebhookUrl',
-          'updatedAt'
+          'entranceAccessCode', 'updatedAt'
         ])
         && isValidId(data.id)
         && hasValidWorkspaceMeta(data)
@@ -138,6 +138,7 @@ service cloud.firestore {
         && isOptionalString(data, 'emailServiceId', 120)
         && isOptionalString(data, 'emailTemplateId', 120)
         && isOptionalString(data, 'emailWebhookUrl', 400)
+        && isOptionalString(data, 'entranceAccessCode', 64)
         && data.updatedAt == request.time;
     }
 
@@ -147,7 +148,7 @@ service cloud.firestore {
           'id', 'coupleNames', 'eventDate', 'eventDay', 'venue', 'address', 'venueLat', 'venueLng',
           'ceremonyTime', 'ceremonyPlace', 'ceremonyAddress', 'ceremonyLat', 'ceremonyLng',
           'partyTime', 'partyPlace', 'partyAddress', 'photoUrl', 'venuePhotoUrl', 'inviteText1', 'inviteText2',
-          'footerText', 'updatedAt'
+          'footerText', 'entranceKeyHash', 'entranceSound', 'updatedAt'
         ])
         && data.id == 'main'
         && data.coupleNames is string && data.coupleNames.size() >= 1 && data.coupleNames.size() <= 120
@@ -170,6 +171,8 @@ service cloud.firestore {
         && isOptionalString(data, 'inviteText1', 1000)
         && isOptionalString(data, 'inviteText2', 1000)
         && isOptionalString(data, 'footerText', 400)
+        && isOptionalString(data, 'entranceKeyHash', 128)
+        && isOptionalBool(data, 'entranceSound')
         && data.updatedAt == request.time;
     }
 
@@ -221,7 +224,8 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'code', 'workspaceId', 'allowedUids', 'guestId', 'name', 'type', 'table',
           'phoneHash', 'rsvp', 'rsvpDate', 'rsvpTime', 'message', 'locked',
-          'invitationActive', 'qrToken', 'expiresAt', 'updatedAt'
+          'invitationActive', 'qrToken', 'submittedPhoneHash', 'checkedIn', 'checkedInAt',
+          'submittedEntranceHash', 'expiresAt', 'updatedAt'
         ])
         && isValidId(data.code) && data.code.size() >= 3 && data.code.size() <= 30
         && hasValidWorkspaceMeta(data)
@@ -237,6 +241,10 @@ service cloud.firestore {
         && data.locked is bool
         && data.invitationActive is bool
         && isOptionalString(data, 'qrToken', 64)
+        && isOptionalString(data, 'submittedPhoneHash', 128)
+        && isOptionalBool(data, 'checkedIn')
+        && isOptionalString(data, 'checkedInAt', 60)
+        && isOptionalString(data, 'submittedEntranceHash', 128)
         && (!('expiresAt' in data) || data.expiresAt is timestamp)
         && data.updatedAt == request.time;
     }
@@ -245,7 +253,7 @@ service cloud.firestore {
       return data.keys().hasAll(['id', 'workspaceId', 'allowedUids', 'name', 'shape', 'capacity', 'x', 'y', 'updatedAt'])
         && data.keys().hasOnly([
           'id', 'workspaceId', 'allowedUids', 'name', 'shape', 'capacity', 'isCoupleTable',
-          'x', 'y', 'rotation', 'w', 'h', 'color', 'updatedAt'
+          'x', 'y', 'rotation', 'w', 'h', 'color', 'locked', 'updatedAt'
         ])
         && isValidId(data.id)
         && hasValidWorkspaceMeta(data)
@@ -259,6 +267,7 @@ service cloud.firestore {
         && (!('w' in data) || (data.w is number && data.w >= 20 && data.w <= 1000))
         && (!('h' in data) || (data.h is number && data.h >= 20 && data.h <= 1000))
         && isOptionalString(data, 'color', 30)
+        && isOptionalBool(data, 'locked')
         && data.updatedAt == request.time;
     }
 
@@ -324,7 +333,10 @@ service cloud.firestore {
 
     function isValidCheckinLog(data) {
       return data.keys().hasAll(['id', 'workspaceId', 'allowedUids', 'time', 'code', 'guest', 'result', 'createdAt'])
-        && data.keys().hasOnly(['id', 'workspaceId', 'allowedUids', 'time', 'code', 'guest', 'table', 'result', 'payload', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'workspaceId', 'allowedUids', 'time', 'code', 'guest', 'table', 'result',
+          'reason', 'payload', 'submittedEntranceHash', 'createdAt'
+        ])
         && isValidId(data.id)
         && hasValidWorkspaceMeta(data)
         && data.time is string && data.time.size() >= 1 && data.time.size() <= 30
@@ -332,7 +344,9 @@ service cloud.firestore {
         && data.guest is string && data.guest.size() >= 1 && data.guest.size() <= 140
         && isOptionalString(data, 'table', 80)
         && data.result is string && data.result.size() >= 1 && data.result.size() <= 80
+        && isOptionalString(data, 'reason', 200)
         && isOptionalString(data, 'payload', 200)
+        && isOptionalString(data, 'submittedEntranceHash', 128)
         && data.createdAt is timestamp;
     }
 
@@ -386,7 +400,7 @@ service cloud.firestore {
             'ceremonyLat', 'ceremonyLng', 'partyTime', 'partyPlace', 'partyAddress', 'inviteText1',
             'inviteText2', 'footerText', 'emailEnabled', 'notifySound', 'entranceSound', 'emailProvider',
             'emailNotifyTo', 'emailPublicKey', 'emailServiceId', 'emailTemplateId', 'emailWebhookUrl',
-            'updatedAt'
+            'entranceAccessCode', 'updatedAt'
           ])
           && incoming().diff(existing()).changedKeys().hasOnly([
             'allowedUids', 'coupleNames', 'eventDate', 'eventDay', 'eventTime',
@@ -395,13 +409,13 @@ service cloud.firestore {
             'ceremonyLat', 'ceremonyLng', 'partyTime', 'partyPlace', 'partyAddress', 'inviteText1',
             'inviteText2', 'footerText', 'emailEnabled', 'notifySound', 'entranceSound', 'emailProvider',
             'emailNotifyTo', 'emailPublicKey', 'emailServiceId', 'emailTemplateId', 'emailWebhookUrl',
-            'updatedAt'
+            'entranceAccessCode', 'updatedAt'
           ])
       );
       allow delete: if isValidId(settingId) && isAdmin();
     }
 
-    // Non-PII Public Event Info (single doc 'main' readable on ?rsvp= link)
+    // Non-PII Public Event Info (single doc 'main' readable on ?rsvp= and /controle links)
     match /publicEvent/{eventId} {
       allow get: if eventId == 'main';
       allow list: if false;
@@ -412,13 +426,13 @@ service cloud.firestore {
             'id', 'coupleNames', 'eventDate', 'eventDay', 'venue', 'address', 'venueLat', 'venueLng',
             'ceremonyTime', 'ceremonyPlace', 'ceremonyAddress', 'ceremonyLat', 'ceremonyLng',
             'partyTime', 'partyPlace', 'partyAddress', 'photoUrl', 'venuePhotoUrl', 'inviteText1', 'inviteText2',
-            'footerText', 'updatedAt'
+            'footerText', 'entranceKeyHash', 'entranceSound', 'updatedAt'
           ])
           && incoming().diff(existing()).changedKeys().hasOnly([
             'coupleNames', 'eventDate', 'eventDay', 'venue', 'address', 'venueLat', 'venueLng',
             'ceremonyTime', 'ceremonyPlace', 'ceremonyAddress', 'ceremonyLat', 'ceremonyLng',
             'partyTime', 'partyPlace', 'partyAddress', 'photoUrl', 'venuePhotoUrl', 'inviteText1', 'inviteText2',
-            'footerText', 'updatedAt'
+            'footerText', 'entranceKeyHash', 'entranceSound', 'updatedAt'
           ])
       );
       allow delete: if eventId == 'main' && isAdmin();
@@ -466,12 +480,18 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'allowedUids', 'guestId', 'name', 'type', 'table', 'phoneHash',
             'rsvp', 'rsvpDate', 'rsvpTime', 'message', 'locked',
-            'invitationActive', 'qrToken', 'expiresAt', 'updatedAt'
+            'invitationActive', 'qrToken', 'submittedPhoneHash', 'checkedIn', 'checkedInAt',
+            'submittedEntranceHash', 'expiresAt', 'updatedAt'
           ])
         )
         || (
-          // Action: Guest One-Time RSVP Submission (terminal lock + 2-day pre-wedding expiration)
+          // Action: Guest One-Time RSVP Submission (terminal lock + WhatsApp phoneHash binding + 2-day pre-wedding expiration)
           existing().locked == false
+          && 'phoneHash' in existing()
+          && existing().phoneHash is string
+          && existing().phoneHash.size() > 0
+          && 'submittedPhoneHash' in incoming()
+          && incoming().submittedPhoneHash == existing().phoneHash
           && (!('expiresAt' in existing()) || request.time < existing().expiresAt)
           && incoming().locked == true
           && incoming().rsvp in ['Oui', 'Non']
@@ -482,7 +502,63 @@ service cloud.firestore {
           && incoming().name == existing().name
           && incoming().type == existing().type
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'rsvp', 'message', 'locked', 'invitationActive', 'rsvpDate', 'rsvpTime', 'updatedAt'
+            'rsvp', 'message', 'locked', 'invitationActive', 'rsvpDate', 'rsvpTime', 'submittedPhoneHash', 'updatedAt'
+          ])
+        )
+        || (
+          // Action: External Entrance Gate Check-In (requires valid entranceKeyHash matching publicEvent/main)
+          existing().locked == true
+          && existing().rsvp == 'Oui'
+          && (!('checkedIn' in existing()) || existing().checkedIn == false)
+          && 'submittedEntranceHash' in incoming()
+          && incoming().submittedEntranceHash is string
+          && incoming().submittedEntranceHash.size() == 64
+          && exists(/databases/$(database)/documents/publicEvent/main)
+          && 'entranceKeyHash' in get(/databases/$(database)/documents/publicEvent/main).data
+          && get(/databases/$(database)/documents/publicEvent/main).data.entranceKeyHash is string
+          && get(/databases/$(database)/documents/publicEvent/main).data.entranceKeyHash.size() == 64
+          && get(/databases/$(database)/documents/publicEvent/main).data.entranceKeyHash == incoming().submittedEntranceHash
+          && incoming().checkedIn == true
+          && 'checkedInAt' in incoming()
+          && incoming().checkedInAt is string && incoming().checkedInAt.size() >= 1 && incoming().checkedInAt.size() <= 60
+          && incoming().code == existing().code
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().guestId == existing().guestId
+          && incoming().name == existing().name
+          && incoming().type == existing().type
+          && incoming().rsvp == existing().rsvp
+          && incoming().locked == existing().locked
+          && incoming().invitationActive == existing().invitationActive
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'checkedIn', 'checkedInAt', 'submittedEntranceHash', 'updatedAt'
+          ])
+        )
+        || (
+          // Action: External Entrance Gate Check-In Reset / Undo (requires valid entranceKeyHash matching publicEvent/main)
+          existing().locked == true
+          && existing().rsvp == 'Oui'
+          && 'checkedIn' in existing()
+          && existing().checkedIn == true
+          && 'submittedEntranceHash' in incoming()
+          && incoming().submittedEntranceHash is string
+          && incoming().submittedEntranceHash.size() == 64
+          && exists(/databases/$(database)/documents/publicEvent/main)
+          && 'entranceKeyHash' in get(/databases/$(database)/documents/publicEvent/main).data
+          && get(/databases/$(database)/documents/publicEvent/main).data.entranceKeyHash is string
+          && get(/databases/$(database)/documents/publicEvent/main).data.entranceKeyHash.size() == 64
+          && get(/databases/$(database)/documents/publicEvent/main).data.entranceKeyHash == incoming().submittedEntranceHash
+          && incoming().checkedIn == false
+          && incoming().checkedInAt == ''
+          && incoming().code == existing().code
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().guestId == existing().guestId
+          && incoming().name == existing().name
+          && incoming().type == existing().type
+          && incoming().rsvp == existing().rsvp
+          && incoming().locked == existing().locked
+          && incoming().invitationActive == existing().invitationActive
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'checkedIn', 'checkedInAt', 'submittedEntranceHash', 'updatedAt'
           ])
         )
       );
@@ -498,7 +574,7 @@ service cloud.firestore {
         isAdmin() && incoming().id == existing().id && incoming().workspaceId == existing().workspaceId
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'allowedUids', 'name', 'shape', 'capacity', 'isCoupleTable',
-            'x', 'y', 'rotation', 'w', 'h', 'color', 'updatedAt'
+            'x', 'y', 'rotation', 'w', 'h', 'color', 'locked', 'updatedAt'
           ])
       );
       allow delete: if isValidId(tableId) && isAdmin();
@@ -570,14 +646,52 @@ service cloud.firestore {
       allow delete: if isValidId(itemId) && isAdmin();
     }
 
-    // Entrance Check-In Audit Logs (Immutable once created)
+    // Entrance Check-In Audit Logs (Synchronized real-time across ACM Admin & External Gate)
     match /checkins/{checkinId} {
       allow get: if isValidId(checkinId) && isAdmin();
-      allow list: if canListWorkspaceDoc();
-      allow create: if isValidId(checkinId) && isAdmin() && isValidCheckinLog(incoming())
-        && incoming().id == checkinId && incoming().createdAt == request.time;
-      allow update: if false;
-      allow delete: if isValidId(checkinId) && isAdmin();
+      allow list: if canListWorkspaceDoc()
+        || (
+          existing().workspaceId == 'main'
+          && 'submittedEntranceHash' in existing()
+          && existing().submittedEntranceHash is string
+          && existing().submittedEntranceHash.size() == 64
+        );
+      allow create: if isValidId(checkinId) && isValidCheckinLog(incoming())
+        && incoming().id == checkinId && incoming().createdAt == request.time
+        && (
+          isAdmin()
+          || (
+            'submittedEntranceHash' in incoming()
+            && incoming().submittedEntranceHash is string
+            && incoming().submittedEntranceHash.size() == 64
+            && exists(/databases/$(database)/documents/publicEvent/main)
+            && 'entranceKeyHash' in get(/databases/$(database)/documents/publicEvent/main).data
+            && get(/databases/$(database)/documents/publicEvent/main).data.entranceKeyHash is string
+            && get(/databases/$(database)/documents/publicEvent/main).data.entranceKeyHash.size() == 64
+            && get(/databases/$(database)/documents/publicEvent/main).data.entranceKeyHash == incoming().submittedEntranceHash
+          )
+        );
+      allow update: if isValidId(checkinId) && isValidCheckinLog(incoming()) && (
+        isAdmin()
+          && incoming().id == existing().id
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['submittedEntranceHash'])
+      );
+      allow delete: if isValidId(checkinId) && (
+        isAdmin()
+        || (
+          existing().workspaceId == 'main'
+          && 'submittedEntranceHash' in existing()
+          && existing().submittedEntranceHash is string
+          && existing().submittedEntranceHash.size() == 64
+          && exists(/databases/$(database)/documents/publicEvent/main)
+          && 'entranceKeyHash' in get(/databases/$(database)/documents/publicEvent/main).data
+          && get(/databases/$(database)/documents/publicEvent/main).data.entranceKeyHash is string
+          && get(/databases/$(database)/documents/publicEvent/main).data.entranceKeyHash.size() == 64
+          && get(/databases/$(database)/documents/publicEvent/main).data.entranceKeyHash == existing().submittedEntranceHash
+        )
+      );
     }
 
     // Customizable Category Filters

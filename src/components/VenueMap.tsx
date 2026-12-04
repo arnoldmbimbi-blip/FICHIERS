@@ -9,6 +9,7 @@ import {
   useMapsLibrary,
 } from '@vis.gl/react-google-maps';
 import { ExternalLink, MapPin, Search } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 import { DEFAULT_CEREMONY_COORDS, DEFAULT_VENUE_COORDS } from '../types';
 
 const MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
@@ -44,6 +45,7 @@ export function VenueMap({
   partyLng,
   isDark = false,
 }: VenueMapProps) {
+  const { t } = useLanguage();
   const [selectedPin, setSelectedPin] = useState<'ceremony' | 'party' | null>('party');
 
   const partyPos = {
@@ -71,9 +73,9 @@ export function VenueMap({
           href={directionsUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 rounded-xl bg-stone-900 dark:bg-[#c9a227] px-4 py-2 text-xs font-semibold text-white dark:text-stone-950"
+          className="btn-primary text-xs"
         >
-          Ouvrir l'itinéraire Google Maps
+          {t('map.openDirections')}
           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
         </a>
       </div>
@@ -115,7 +117,7 @@ export function VenueMap({
               <InfoWindow position={ceremonyPos} onCloseClick={() => setSelectedPin(null)}>
                 <div className="text-stone-900 max-w-[210px] p-0.5">
                   <div className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
-                    Bénédiction nuptiale
+                    {t('map.ceremonyBadge')}
                   </div>
                   <div className="font-bold text-sm mt-0.5">{ceremonyPlace}</div>
                   <div className="text-xs text-stone-600 mt-0.5">{ceremonyAddress}</div>
@@ -127,7 +129,7 @@ export function VenueMap({
               <InfoWindow position={partyPos} onCloseClick={() => setSelectedPin(null)}>
                 <div className="text-stone-900 max-w-[210px] p-0.5">
                   <div className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
-                    Réception & Soirée
+                    {t('map.partyBadge')}
                   </div>
                   <div className="font-bold text-sm mt-0.5">{partyPlace}</div>
                   <div className="text-xs text-stone-600 mt-0.5">{partyAddress}</div>
@@ -143,24 +145,24 @@ export function VenueMap({
           <button
             type="button"
             onClick={() => setSelectedPin('ceremony')}
-            className={`min-h-[34px] rounded-lg px-3 py-1.5 font-semibold border transition cursor-pointer ${
+            className={`min-h-[36px] rounded-xl px-3 py-1.5 font-semibold border transition-all duration-150 cursor-pointer active:scale-[0.97] ${
               selectedPin === 'ceremony'
-                ? 'bg-stone-900 text-white border-stone-900 dark:bg-[#c9a227] dark:text-stone-950'
-                : 'border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300'
+                ? 'bg-stone-900 text-white border-stone-900 dark:bg-[#c9a227] dark:text-stone-950 shadow-xs'
+                : 'border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:border-[#c9a227]'
             }`}
           >
-            Cérémonie : {ceremonyPlace}
+            {t('map.ceremonyBtn', { place: ceremonyPlace })}
           </button>
           <button
             type="button"
             onClick={() => setSelectedPin('party')}
-            className={`min-h-[34px] rounded-lg px-3 py-1.5 font-semibold border transition cursor-pointer ${
+            className={`min-h-[36px] rounded-xl px-3 py-1.5 font-semibold border transition-all duration-150 cursor-pointer active:scale-[0.97] ${
               selectedPin === 'party'
-                ? 'bg-stone-900 text-white border-stone-900 dark:bg-[#c9a227] dark:text-stone-950'
-                : 'border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300'
+                ? 'bg-stone-900 text-white border-stone-900 dark:bg-[#c9a227] dark:text-stone-950 shadow-xs'
+                : 'border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:border-[#c9a227]'
             }`}
           >
-            Réception : {partyPlace}
+            {t('map.partyBtn', { place: partyPlace })}
           </button>
         </div>
 
@@ -170,7 +172,7 @@ export function VenueMap({
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1.5 font-semibold text-[#9c7914] dark:text-[#e8d48b] hover:underline"
         >
-          Itinéraire Google Maps
+          {t('map.directions')}
           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
         </a>
       </div>
@@ -186,6 +188,7 @@ interface AutocompleteInnerProps {
 }
 
 function AutocompleteInner({ value, placeholder, onSelectPlace, onInputChange }: AutocompleteInnerProps) {
+  const { t } = useLanguage();
   const placesLib = useMapsLibrary('places');
   const sessionTokenRef = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
   const [suggestions, setSuggestions] = useState<google.maps.places.AutocompleteSuggestion[]>([]);
@@ -250,7 +253,7 @@ function AutocompleteInner({ value, placeholder, onSelectPlace, onInputChange }:
           value={value}
           onChange={(e) => handleSearch(e.target.value)}
           onBlur={() => setTimeout(() => setOpen(false), 180)}
-          placeholder={placeholder || 'Rechercher un lieu via Google Maps...'}
+          placeholder={placeholder || t('map.searchPlaceholder')}
           className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 pl-9 pr-3 py-2 text-sm text-stone-900 dark:text-stone-100"
         />
       </div>
@@ -285,13 +288,14 @@ function AutocompleteInner({ value, placeholder, onSelectPlace, onInputChange }:
 }
 
 export function PlaceAutocompleteInput(props: AutocompleteInnerProps) {
+  const { t } = useLanguage();
   if (!MAPS_API_KEY) {
     return (
       <input
         type="text"
         value={props.value}
         onChange={(e) => props.onInputChange(e.target.value)}
-        placeholder={props.placeholder || 'Adresse complète'}
+        placeholder={props.placeholder || t('map.fullAddress')}
         className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 py-2 text-sm text-stone-900 dark:text-stone-100"
       />
     );

@@ -1,11 +1,15 @@
 import React, { useMemo, useState } from 'react';
 import { Pencil, Phone, Plus, Trash2, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useWedding } from '../context/WeddingContext';
+import { useLanguage } from '../context/LanguageContext';
 import { CategoryFilterBar } from '../components/CategoryFilterBar';
 import { Provider, ProviderStatus } from '../types';
+import { translateProviderStatus } from '../i18n/translations';
 
 export function Providers() {
   const { providers, categories, upsertProvider, deleteProvider, showToast, confirmAction } = useWedding();
+  const { t, lang } = useLanguage();
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [modalOpen, setModalOpen] = useState(false);
@@ -65,7 +69,7 @@ export function Providers() {
       phone: phone.trim(),
       notes: notes.trim(),
     });
-    showToast(editing ? 'Prestataire mis à jour' : 'Prestataire ajouté', 'success');
+    showToast(editing ? t('prov.updated') : t('prov.added'), 'success');
     setModalOpen(false);
   };
 
@@ -74,20 +78,20 @@ export function Providers() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="font-serif-display text-2xl sm:text-3xl font-bold text-stone-900 dark:text-stone-100">
-            Prestataires
+            {t('prov.title')}
           </h1>
           <p className="text-sm text-stone-600 dark:text-stone-400">
-            Contacts, contrats confirmés et rappels de coordination
+            {t('prov.subtitle')}
           </p>
         </div>
 
         <button
           type="button"
           onClick={openAdd}
-          className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl bg-stone-900 dark:bg-[#c9a227] px-4 py-2 text-sm font-semibold text-white dark:text-stone-950 cursor-pointer"
+          className="btn-primary"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
-          Ajouter un prestataire
+          {t('prov.add')}
         </button>
       </div>
 
@@ -95,7 +99,7 @@ export function Providers() {
         scope="providers"
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Rechercher un prestataire, métier ou note..."
+        searchPlaceholder={t('prov.searchPlaceholder')}
         selectedCategory={selectedCategory}
         onCategoryChange={setSelectedCategory}
       />
@@ -117,17 +121,17 @@ export function Providers() {
                         : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
                     }`}
                   >
-                    {p.status}
+                    {translateProviderStatus(p.status, lang)}
                   </span>
                 </div>
-                <div className="text-xs text-stone-500 mt-1">{p.category || 'Général'}</div>
+                <div className="text-xs text-stone-500 mt-1">{p.category || t('prov.general')}</div>
               </div>
               <div className="flex gap-1">
                 <button
                   type="button"
                   onClick={() => openEdit(p)}
-                  aria-label={`Modifier ${p.name}`}
-                  className="p-2 rounded-lg text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
+                  aria-label={`${t('common.edit')} ${p.name}`}
+                  className="btn-icon text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"
                 >
                   <Pencil className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -135,17 +139,17 @@ export function Providers() {
                   type="button"
                   onClick={async () => {
                     const ok = await confirmAction({
-                      title: `Supprimer ${p.name} ?`,
-                      message: 'Ce prestataire sera retiré du répertoire.',
+                      title: t('prov.deleteTitle', { name: p.name }),
+                      message: t('prov.deleteMsg'),
                       danger: true,
                     });
                     if (ok) {
                       await deleteProvider(p.id);
-                      showToast('Prestataire supprimé', 'info');
+                      showToast(t('prov.deleted'), 'info');
                     }
                   }}
-                  aria-label={`Supprimer ${p.name}`}
-                  className="p-2 rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+                  aria-label={`${t('common.delete')} ${p.name}`}
+                  className="btn-icon text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -164,92 +168,111 @@ export function Providers() {
         ))}
       </div>
 
-      {modalOpen && (
-        <div className="fixed inset-0 z-[1300] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4" role="dialog" aria-modal="true">
-          <form
-            onSubmit={handleSave}
-            className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1b1916] border border-stone-200 dark:border-stone-800 p-6 shadow-2xl space-y-4"
+      <AnimatePresence>
+        {modalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            className="fixed inset-0 z-[1300] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+            role="dialog"
+            aria-modal="true"
           >
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold">{editing ? 'Modifier le prestataire' : 'Nouveau prestataire'}</h2>
-              <button type="button" onClick={() => setModalOpen(false)} aria-label="Fermer" className="p-1.5 cursor-pointer">
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-stone-500 mb-1">Nom *</label>
-              <input
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-stone-500 mb-1">Catégorie</label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+            <motion.form
+              initial={{ opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 10 }}
+              transition={{ duration: 0.18, ease: 'easeOut' }}
+              onSubmit={handleSave}
+              className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1b1916] border border-stone-200 dark:border-stone-800 p-6 shadow-2xl space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-bold">{editing ? t('prov.editTitle') : t('prov.newTitle')}</h2>
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  aria-label={t('common.close')}
+                  className="btn-icon text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"
                 >
-                  {provCategories.map((c) => (
-                    <option key={c.id} value={c.label}>
-                      {c.label}
-                    </option>
-                  ))}
-                  <option value="Autre">Autre</option>
-                </select>
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-stone-500 mb-1">Statut</label>
-                <select
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value as ProviderStatus)}
+                <label className="block text-xs font-semibold text-stone-500 mb-1">{t('prov.nameReq')}</label>
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
                   className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
-                >
-                  <option value="Confirmé">Confirmé</option>
-                  <option value="À relancer">À relancer</option>
-                </select>
+                />
               </div>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-stone-500 mb-1">Téléphone</label>
-              <input
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-stone-500 mb-1">Notes</label>
-              <textarea
-                rows={3}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                className="w-full rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 p-3 text-sm"
-              />
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 px-4 text-sm font-semibold cursor-pointer"
-              >
-                Annuler
-              </button>
-              <button
-                type="submit"
-                className="min-h-[42px] rounded-xl bg-stone-900 dark:bg-[#c9a227] px-4 text-sm font-semibold text-white dark:text-stone-950 cursor-pointer"
-              >
-                Enregistrer
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-stone-500 mb-1">{t('common.category')}</label>
+                  <select
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                  >
+                    {provCategories.map((c) => (
+                      <option key={c.id} value={c.label}>
+                        {c.label}
+                      </option>
+                    ))}
+                    <option value="Autre">{t('common.other')}</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-500 mb-1">{t('common.status')}</label>
+                  <select
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value as ProviderStatus)}
+                    className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                  >
+                    <option value="Confirmé">{translateProviderStatus('Confirmé', lang)}</option>
+                    <option value="À relancer">{translateProviderStatus('À relancer', lang)}</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-stone-500 mb-1">{t('common.phone')}</label>
+                <input
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-stone-500 mb-1">{t('common.notes')}</label>
+                <textarea
+                  rows={3}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  className="w-full rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 p-3 text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="btn-secondary"
+                >
+                  {t('common.cancel')}
+                </button>
+                <button
+                  type="submit"
+                  className="btn-primary"
+                >
+                  {t('common.save')}
+                </button>
+              </div>
+            </motion.form>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

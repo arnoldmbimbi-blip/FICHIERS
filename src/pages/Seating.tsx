@@ -5,6 +5,7 @@ import {
   FileDown,
   Grid3X3,
   Layers,
+  Lock,
   Move,
   Redo2,
   RotateCcw,
@@ -12,13 +13,21 @@ import {
   Sparkles,
   Trash2,
   Undo2,
+  Unlock,
   Users,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import { useWedding } from '../context/WeddingContext';
+import { useLanguage } from '../context/LanguageContext';
 import { DEFAULT_TABLES, Guest, TableElement, TableShape } from '../types';
 import { exportSeatingPdf } from '../utils/pdfReports';
+import {
+  translateColorSwatchLabel,
+  translateGuestType,
+  translatePresetTitle,
+  translateShapeLabel,
+} from '../i18n/translations';
 
 type ElementPresetKey =
   | 'round10'
@@ -201,37 +210,6 @@ function getCoupleMonogram(coupleNames: string): string {
     return `${parts[0].charAt(0).toUpperCase()} & ${parts[1].charAt(0).toUpperCase()}`;
   }
   return 'J & A';
-}
-
-function getShapeTypeLabel(t: TableElement): string {
-  switch (t.shape) {
-    case 'round':
-      return `Table ronde ${t.capacity} pers.`;
-    case 'oval':
-      return `Table ovale ${t.capacity} pers.`;
-    case 'rect':
-      return `Table rectangulaire ${t.capacity} pers.`;
-    case 'imperial':
-      return `Table impériale ${t.capacity} pers.`;
-    case 'couple':
-      return "Table d'honneur";
-    case 'dance':
-      return 'Piste de danse';
-    case 'stage':
-      return 'Estrade / Scène';
-    case 'bar':
-      return 'Bar & Rafraîchissements';
-    case 'buffet':
-      return 'Buffet';
-    case 'photobooth':
-      return 'Photobooth';
-    case 'lounge':
-      return 'Coin Lounge';
-    case 'plant':
-      return 'Plante décorative';
-    default:
-      return 'Élément';
-  }
 }
 
 interface SeatPosition {
@@ -496,6 +474,7 @@ export function Seating() {
     showToast,
     confirmAction,
   } = useWedding();
+  const { t, lang } = useLanguage();
 
   const [zoom, setZoom] = useState(0.78);
   const [is3D, setIs3D] = useState(false);
@@ -508,6 +487,7 @@ export function Seating() {
 
   const [dragState, setDragState] = useState<{ id: string; x: number; y: number } | null>(null);
   const [resizeState, setResizeState] = useState<{ id: string; w: number; h: number } | null>(null);
+  const [rotateState, setRotateState] = useState<{ id: string; rotation: number } | null>(null);
   const [dropPreview, setDropPreview] = useState<{ x: number; y: number; presetKey: ElementPresetKey } | null>(null);
   const [undoStack, setUndoStack] = useState<TableElement[]>([]);
   const [redoStack, setRedoStack] = useState<TableElement[]>([]);
@@ -547,30 +527,30 @@ export function Seating() {
   const handleUndo = async () => {
     const prev = undoStack[undoStack.length - 1];
     if (!prev) return;
-    const current = tables.find((t) => t.id === prev.id);
+    const current = tables.find((tbl) => tbl.id === prev.id);
     setUndoStack((s) => s.slice(0, -1));
     if (current) setRedoStack((r) => [...r, current]);
     await upsertTable(prev);
     setSelectedId(prev.id);
-    showToast('Action annulée', 'info');
+    showToast(t('seating.undone'), 'info');
   };
 
   const handleRedo = async () => {
     const next = redoStack[redoStack.length - 1];
     if (!next) return;
-    const current = tables.find((t) => t.id === next.id);
+    const current = tables.find((tbl) => tbl.id === next.id);
     setRedoStack((r) => r.slice(0, -1));
     if (current) setUndoStack((s) => [...s, current]);
     await upsertTable(next);
     setSelectedId(next.id);
-    showToast('Action rétablie', 'info');
+    showToast(t('seating.redone'), 'info');
   };
 
-  const nextAutoName = (preset: PresetMeta): string => {
-    if (preset.section === 'others') return preset.title;
+  const nextAutoName = (key: ElementPresetKey, preset: PresetMeta): string => {
+    if (preset.section === 'others') return translatePresetTitle(key, lang).title;
     const existingCount = seatingTables.length;
     const candidate = `Table ${existingCount + 1}`;
-    const names = new Set(tables.map((t) => t.name.toLowerCase()));
+    const names = new Set(tables.map((tbl) => tbl.name.toLowerCase()));
     if (!names.has(candidate.toLowerCase())) return candidate;
     let n = existingCount + 2;
     while (names.has(`table ${n}`)) n++;
@@ -590,7 +570,7 @@ export function Seating() {
         : 140 + Math.floor(idx / 5) * 45;
 
     const created = await upsertTable({
-      name: nextAutoName(preset),
+      name: nextAutoName(key, preset),
       shape: preset.shape,
       capacity: preset.capacity,
       isCoupleTable: Boolean(preset.isCoupleTable),
@@ -600,14 +580,37 @@ export function Seating() {
       w: preset.w,
       h: preset.h,
       color: preset.defaultColor,
+      locked: false,
     });
     setSelectedId(created.id);
-    showToast(`${created.name} ajouté sur le plan`, 'success');
+    showToast(t('seating.addedToRoom', { name: created.name }), 'success');
+  };
+
+  const toggleLock = async (table: TableElement) => {
+    const nextLocked = !table.locked;
+    pushUndoSnapshot(table);
+    await upsertTable({ ...table, locked: nextLocked });
+    showToast(
+      t(nextLocked ? 'seating.lockedToast' : 'seating.unlockedToast', { name: table.name }),
+      'info',
+    );
   };
 
   const startDrag = (e: React.PointerEvent, table: TableElement) => {
+    const targetEl = e.target as HTMLElement;
+    if (
+      targetEl.closest('[data-resize-handle="true"]') ||
+      targetEl.closest('[data-rotate-handle="true"]') ||
+      targetEl.closest('[data-lock-toggle="true"]')
+    ) {
+      return;
+    }
     if (is3D) return;
-    if ((e.target as HTMLElement).dataset.resizeHandle === 'true') return;
+    if (table.locked) {
+      e.stopPropagation();
+      setSelectedId(table.id);
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
     const startX = e.clientX;
@@ -645,7 +648,7 @@ export function Seating() {
   };
 
   const startResize = (e: React.PointerEvent, table: TableElement) => {
-    if (is3D) return;
+    if (is3D || table.locked) return;
     e.preventDefault();
     e.stopPropagation();
     const startX = e.clientX;
@@ -675,6 +678,47 @@ export function Seating() {
     window.addEventListener('pointercancel', onUp);
   };
 
+  const startRotate = (e: React.PointerEvent, table: TableElement, boxW: number, boxH: number) => {
+    if (is3D || table.locked) return;
+    const rect = roomRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const centerX = rect.left + ((table.x || 0) + boxW / 2) * zoom;
+    const centerY = rect.top + ((table.y || 0) + boxH / 2) * zoom;
+    let rotated = false;
+    let finalRot = table.rotation || 0;
+
+    const onMove = (ev: PointerEvent) => {
+      const rad = Math.atan2(ev.clientY - centerY, ev.clientX - centerX);
+      let deg = (rad * 180) / Math.PI + 90;
+      if (ev.shiftKey) {
+        deg = Math.round(deg / 15) * 15;
+      } else {
+        deg = Math.round(deg);
+      }
+      finalRot = ((deg % 360) + 360) % 360;
+      rotated = true;
+      setRotateState({ id: table.id, rotation: finalRot });
+    };
+
+    const onUp = async () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      setRotateState(null);
+      setSelectedId(table.id);
+      if (rotated && finalRot !== (table.rotation || 0)) {
+        pushUndoSnapshot(table);
+        await upsertTable({ ...table, rotation: finalRot });
+      }
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
+
   const handleAssignGuest = async () => {
     if (!selectedTable || !assignGuestId) return;
     const guest = guests.find((g) => g.id === assignGuestId);
@@ -683,25 +727,24 @@ export function Seating() {
     const usedSeats = seatSlotsForGuests(occ).length;
     const need = guest.type === 'Couple' || guest.type === 'Mariés' || guest.type === 'Maries' ? 2 : 1;
     if (usedSeats + need > (selectedTable.capacity || 0)) {
-      showToast('Pas assez de sièges libres (Couple = 2 sièges)', 'error');
+      showToast(t('seating.notEnoughSeats'), 'error');
       return;
     }
     await upsertGuest({ ...guest, table: selectedTable.name });
     setAssignGuestId('');
-    showToast(`${guest.name} assigné(e) à ${selectedTable.name}`, 'success');
+    showToast(t('seating.assignedToast', { name: guest.name, table: selectedTable.name }), 'success');
   };
 
   const handleApplyModelLayout = async () => {
     const ok = await confirmAction({
-      title: 'Appliquer le plan modèle ?',
-      message:
-        'La salle sera agencée selon le modèle complet (estrade, table d’honneur, piste de danse lumineuse, 8 tables rondes, bar, coin lounge et plantes).',
-      confirmLabel: 'Appliquer le modèle',
+      title: t('seating.modelTitle'),
+      message: t('seating.modelMsg'),
+      confirmLabel: t('seating.modelConfirm'),
     });
     if (!ok) return;
     await replaceTablesBatch(DEFAULT_TABLES);
     setSelectedId(null);
-    showToast('Disposition modèle appliquée et synchronisée', 'success');
+    showToast(t('seating.modelApplied'), 'success');
   };
 
   const handleCommitRename = async () => {
@@ -713,7 +756,7 @@ export function Seating() {
     }
     pushUndoSnapshot(selectedTable);
     await renameTableWithGuests(selectedTable, trimmed);
-    showToast(`Table renommée en "${trimmed}"`, 'success');
+    showToast(t('seating.renamedToast', { name: trimmed }), 'success');
   };
 
   const roomDropCoords = (e: React.DragEvent): { x: number; y: number } => {
@@ -731,10 +774,10 @@ export function Seating() {
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h1 className="font-serif-display text-2xl sm:text-3xl font-bold text-stone-900 dark:text-stone-100">
-            Plan de salle
+            {t('seating.title')}
           </h1>
           <p className="text-sm text-stone-600 dark:text-stone-400">
-            Glissez-déposez les tables et éléments de réception sur le plan en toute simplicité
+            {t('seating.subtitle')}
           </p>
         </div>
 
@@ -742,36 +785,36 @@ export function Seating() {
           <button
             type="button"
             onClick={handleApplyModelLayout}
-            className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-[#c9a227]/60 bg-amber-50/70 dark:bg-amber-950/30 px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#8b6b10] dark:text-[#e8d48b] hover:bg-amber-100/70 transition cursor-pointer"
+            className="btn-secondary !min-h-[40px] !border-[#c9a227]/60 !bg-amber-50/75 dark:!bg-amber-950/30 !text-[#8b6b10] dark:!text-[#e8d48b] hover:!bg-amber-100/75"
           >
             <Sparkles className="h-4 w-4" aria-hidden="true" />
-            Modèle salle
+            {t('seating.modelBtn')}
           </button>
 
           <button
             type="button"
             onClick={() => {
-              exportSeatingPdf(settings.coupleNames, tables, guests);
-              showToast('Plan de salle exporté en PDF', 'success');
+              exportSeatingPdf(settings.coupleNames, tables, guests, lang);
+              showToast(t('seating.pdfToast'), 'success');
             }}
-            className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#1b1916] px-3.5 py-2 text-xs sm:text-sm font-semibold text-stone-800 dark:text-stone-200 hover:border-[#c9a227] transition cursor-pointer"
+            className="btn-secondary !min-h-[40px]"
           >
             <FileDown className="h-4 w-4" aria-hidden="true" />
-            Export PDF
+            {t('common.exportPdf')}
           </button>
 
           <button
             type="button"
             onClick={() => setIs3D((v) => !v)}
             aria-pressed={is3D}
-            className={`min-h-[40px] inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition cursor-pointer ${
+            className={`min-h-[40px] inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold shadow-sm hover:shadow-md active:scale-[0.98] transition-all duration-150 cursor-pointer ${
               is3D
-                ? 'bg-[#0d7377] text-white shadow-sm'
+                ? 'bg-[#0d7377] text-white'
                 : 'bg-stone-900 dark:bg-[#c9a227] text-white dark:text-stone-950'
             }`}
           >
             <Box className="h-4 w-4" aria-hidden="true" />
-            {is3D ? 'Vue 2D' : 'Aperçu 3D'}
+            {is3D ? t('seating.view2d') : t('seating.view3d')}
           </button>
 
           {tables.length > 0 && (
@@ -779,20 +822,20 @@ export function Seating() {
               type="button"
               onClick={async () => {
                 const ok = await confirmAction({
-                  title: 'Vider le plan de salle ?',
-                  message: `Supprimer les ${tables.length} éléments et libérer les tables ?`,
+                  title: t('seating.clearTitle'),
+                  message: t('seating.clearMsg', { count: tables.length }),
                   danger: true,
                 });
                 if (ok) {
                   await clearAllTables();
                   setSelectedId(null);
-                  showToast('Plan vidé', 'info');
+                  showToast(t('seating.cleared'), 'info');
                 }
               }}
-              className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 px-3 py-2 text-xs sm:text-sm font-semibold cursor-pointer"
+              className="btn-danger-outline !min-h-[40px] !px-3"
             >
               <Trash2 className="h-4 w-4" aria-hidden="true" />
-              Vider
+              {t('seating.clear')}
             </button>
           )}
         </div>
@@ -810,28 +853,28 @@ export function Seating() {
                   <Move className="h-4 w-4" aria-hidden="true" />
                 </div>
                 <span className="text-[10px] leading-tight text-stone-500 dark:text-stone-400">
-                  Glissez sur le plan
+                  {t('seating.dragHint')}
                 </span>
               </div>
 
               <div className="flex sm:flex-col items-center gap-1.5 sm:pb-2 sm:border-b sm:border-stone-100 sm:dark:border-stone-800 sm:w-full">
                 <span className="hidden sm:block text-[10px] font-semibold text-stone-500 uppercase tracking-wider">
-                  Zoom
+                  {t('seating.zoom')}
                 </span>
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
                     onClick={() => handleZoom(-0.1)}
-                    aria-label="Dézoomer"
-                    className="h-8 w-8 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 flex items-center justify-center hover:border-[#0d7377] cursor-pointer"
+                    aria-label={t('seating.zoomOut')}
+                    className="h-8 w-8 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 flex items-center justify-center hover:border-[#0d7377] active:scale-95 transition cursor-pointer"
                   >
                     <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                   <button
                     type="button"
                     onClick={() => handleZoom(0.1)}
-                    aria-label="Zoomer"
-                    className="h-8 w-8 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 flex items-center justify-center hover:border-[#0d7377] cursor-pointer"
+                    aria-label={t('seating.zoomIn')}
+                    className="h-8 w-8 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 flex items-center justify-center hover:border-[#0d7377] active:scale-95 transition cursor-pointer"
                   >
                     <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -849,7 +892,7 @@ export function Seating() {
                   className="min-h-[34px] sm:w-full inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 disabled:opacity-35 cursor-pointer"
                 >
                   <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Annuler</span>
+                  <span>{t('seating.undo')}</span>
                 </button>
                 <button
                   type="button"
@@ -858,7 +901,7 @@ export function Seating() {
                   className="min-h-[34px] sm:w-full inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 disabled:opacity-35 cursor-pointer"
                 >
                   <Redo2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Rétablir</span>
+                  <span>{t('seating.redo')}</span>
                 </button>
               </div>
             </div>
@@ -1011,61 +1054,69 @@ export function Seating() {
                   )}
 
                   {/* Floor Plan Items */}
-                  {sortedTables.map((t) => {
-                    const isSelected = t.id === selectedId;
-                    const posX = dragState?.id === t.id ? dragState.x : t.x;
-                    const posY = dragState?.id === t.id ? dragState.y : t.y;
-                    const tableW = resizeState?.id === t.id ? resizeState.w : t.w || 110;
-                    const tableH = resizeState?.id === t.id ? resizeState.h : t.h || 110;
-                    const isNoSeat = NO_SEAT_SHAPES.includes(t.shape);
+                  {sortedTables.map((tbl) => {
+                    const isSelected = tbl.id === selectedId;
+                    const posX = dragState?.id === tbl.id ? dragState.x : tbl.x;
+                    const posY = dragState?.id === tbl.id ? dragState.y : tbl.y;
+                    const tableW = resizeState?.id === tbl.id ? resizeState.w : tbl.w || 110;
+                    const tableH = resizeState?.id === tbl.id ? resizeState.h : tbl.h || 110;
+                    const isNoSeat = NO_SEAT_SHAPES.includes(tbl.shape);
                     const margin = isNoSeat ? 22 : 40;
                     const boxW = tableW + margin * 2;
                     const boxH = tableH + margin * 2;
-                    const cap = isNoSeat ? 0 : t.capacity || 0;
-                    const occ = guests.filter((g) => g.table === t.name);
+                    const cap = isNoSeat ? 0 : tbl.capacity || 0;
+                    const occ = guests.filter((g) => g.table === tbl.name);
                     const slots = seatSlotsForGuests(occ);
-                    const chairs = computeChairPositions(t.shape, cap, tableW, tableH, margin);
-                    const cloth = getClothColors(t.color);
+                    const chairs = computeChairPositions(tbl.shape, cap, tableW, tableH, margin);
+                    const cloth = getClothColors(tbl.color);
 
+                    const isLocked = Boolean(tbl.locked);
+                    const currentRot = rotateState?.id === tbl.id ? rotateState.rotation : tbl.rotation || 0;
                     const zClass = isSelected
                       ? 'z-30'
-                      : t.shape === 'stage'
+                      : tbl.shape === 'stage'
                         ? 'z-[5]'
-                        : t.shape === 'dance'
+                        : tbl.shape === 'dance'
                           ? 'z-[8]'
                           : 'z-10';
 
                     return (
                       <div
-                        key={t.id}
+                        key={tbl.id}
                         role="button"
                         tabIndex={0}
-                        aria-label={`${t.name}${!isNoSeat ? ` (${slots.length}/${cap} sièges)` : ''}`}
+                        aria-label={`${tbl.name}${!isNoSeat ? ` (${slots.length}/${cap})` : ''}${isLocked ? ` · ${t('seating.lockedBadge')}` : ''}`}
                         onClick={(e) => {
                           e.stopPropagation();
-                          setSelectedId(t.id);
+                          setSelectedId(tbl.id);
                         }}
-                        onPointerDown={(e) => startDrag(e, t)}
+                        onPointerDown={(e) => startDrag(e, tbl)}
                         onWheel={(e) => {
-                          if (is3D) return;
+                          if (is3D || isLocked) return;
                           e.preventDefault();
-                          const nextRot = ((t.rotation || 0) + (e.deltaY > 0 ? 15 : -15) + 360) % 360;
-                          pushUndoSnapshot(t);
-                          upsertTable({ ...t, rotation: nextRot });
+                          const nextRot = ((tbl.rotation || 0) + (e.deltaY > 0 ? 15 : -15) + 360) % 360;
+                          pushUndoSnapshot(tbl);
+                          upsertTable({ ...tbl, rotation: nextRot });
                         }}
                         style={{
                           left: posX,
                           top: posY,
                           width: boxW,
                           height: boxH,
-                          transform: `rotate(${t.rotation || 0}deg)`,
+                          transform: `rotate(${currentRot}deg)`,
                         }}
-                        className={`absolute touch-none cursor-grab active:cursor-grabbing rounded-2xl transition-shadow ${zClass} ${
-                          isSelected ? 'ring-2 ring-[#0d7377] bg-[#0d7377]/10' : ''
+                        className={`absolute touch-none ${
+                          isLocked ? 'cursor-not-allowed' : 'cursor-grab active:cursor-grabbing'
+                        } rounded-2xl transition-shadow ${zClass} ${
+                          isSelected
+                            ? isLocked
+                              ? 'ring-2 ring-amber-500 bg-amber-500/10'
+                              : 'ring-2 ring-[#0d7377] bg-[#0d7377]/10'
+                            : ''
                         }`}
                       >
                         {/* 1. ESTRADE / STAGE */}
-                        {t.shape === 'stage' && (
+                        {tbl.shape === 'stage' && (
                           <div
                             style={{
                               left: margin,
@@ -1088,13 +1139,13 @@ export function Seating() {
                               <span className="h-3.5 w-16 rounded-full bg-[#4e6f3d] border border-[#3a572c] block" />
                             </div>
                             <span className="text-[10px] font-bold uppercase tracking-widest text-[#3b2917]/75 mx-auto">
-                              {t.name}
+                              {tbl.name}
                             </span>
                           </div>
                         )}
 
                         {/* 2. DANCE FLOOR WITH FAIRY LIGHTS & COUPLE MONOGRAM */}
-                        {t.shape === 'dance' && (
+                        {tbl.shape === 'dance' && (
                           <div
                             style={{
                               left: margin,
@@ -1145,7 +1196,7 @@ export function Seating() {
                         )}
 
                         {/* 3. BAR WITH STOOLS */}
-                        {t.shape === 'bar' && (
+                        {tbl.shape === 'bar' && (
                           <div
                             style={{ left: margin, top: margin, width: tableW, height: tableH }}
                             className="absolute pointer-events-none"
@@ -1155,7 +1206,7 @@ export function Seating() {
                                 <span className="h-4 w-4 rounded-full border border-amber-700/40 bg-amber-100/70" />
                                 <span className="h-3.5 w-3.5 rounded-full border border-emerald-700/40 bg-emerald-100/70" />
                                 <span className="text-[10px] font-bold uppercase tracking-wider text-stone-700">
-                                  {t.name}
+                                  {tbl.name}
                                 </span>
                                 <span className="h-4 w-4 rounded-full border border-amber-700/40 bg-amber-100/70" />
                                 <span className="h-3.5 w-6 rounded-sm bg-stone-200 border border-stone-300" />
@@ -1174,7 +1225,7 @@ export function Seating() {
                         )}
 
                         {/* 4. BUFFET */}
-                        {t.shape === 'buffet' && (
+                        {tbl.shape === 'buffet' && (
                           <div
                             style={{ left: margin, top: margin, width: tableW, height: tableH, backgroundColor: cloth.bg }}
                             className="absolute rounded-md border-2 border-[#cabaa0] shadow-md pointer-events-none flex items-center justify-around px-3"
@@ -1183,13 +1234,13 @@ export function Seating() {
                               <div key={i} className="h-7 w-10 rounded-xs bg-stone-200 border border-stone-400 shadow-inner" />
                             ))}
                             <span className="absolute -bottom-4 text-[10px] font-bold text-stone-700 bg-white/80 px-1.5 rounded">
-                              {t.name}
+                              {tbl.name}
                             </span>
                           </div>
                         )}
 
                         {/* 5. PHOTOBOOTH */}
-                        {t.shape === 'photobooth' && (
+                        {tbl.shape === 'photobooth' && (
                           <div
                             style={{ left: margin, top: margin, width: tableW, height: tableH }}
                             className="absolute rounded-lg bg-[#f8f1e4]/90 border-2 border-[#8f6d47] shadow-md pointer-events-none flex flex-col items-center justify-center p-2"
@@ -1198,12 +1249,12 @@ export function Seating() {
                             <div className="h-8 w-8 rounded-full bg-stone-800 border-2 border-[#c9a227] flex items-center justify-center">
                               <span className="h-3 w-3 rounded-full bg-[#e8d48b] block" />
                             </div>
-                            <span className="text-[10px] font-bold text-stone-800 mt-1">{t.name}</span>
+                            <span className="text-[10px] font-bold text-stone-800 mt-1">{tbl.name}</span>
                           </div>
                         )}
 
                         {/* 6. LOUNGE NOOK */}
-                        {t.shape === 'lounge' && (
+                        {tbl.shape === 'lounge' && (
                           <div
                             style={{ left: margin, top: margin, width: tableW, height: tableH }}
                             className="absolute pointer-events-none"
@@ -1219,13 +1270,13 @@ export function Seating() {
                             {/* Accent Armchair */}
                             <div className="absolute right-2 bottom-3 h-11 w-11 rounded-lg bg-[#f9f4eb] border-2 border-[#bfa98a] shadow-sm" />
                             <span className="absolute top-1.5 left-3 text-[9px] font-bold uppercase tracking-wider text-stone-600">
-                              {t.name}
+                              {tbl.name}
                             </span>
                           </div>
                         )}
 
                         {/* 7. PLANT */}
-                        {t.shape === 'plant' && (
+                        {tbl.shape === 'plant' && (
                           <div
                             style={{ left: margin, top: margin, width: tableW, height: tableH }}
                             className="absolute pointer-events-none flex items-center justify-center"
@@ -1270,7 +1321,7 @@ export function Seating() {
                               return (
                                 <div
                                   key={idx}
-                                  title={guest ? `${guest.name} (${guest.type})` : 'Siège libre'}
+                                  title={guest ? `${guest.name} (${translateGuestType(guest.type, lang)})` : t('seating.freeLegend')}
                                   style={{
                                     left: ch.x - 10,
                                     top: ch.y - 10,
@@ -1309,9 +1360,9 @@ export function Seating() {
                                 backgroundColor: cloth.bg,
                                 borderColor: cloth.border,
                                 borderRadius:
-                                  t.shape === 'round' || t.shape === 'oval'
+                                  tbl.shape === 'round' || tbl.shape === 'oval'
                                     ? '9999px'
-                                    : t.shape === 'couple'
+                                    : tbl.shape === 'couple'
                                       ? '6px'
                                       : '8px',
                                 boxShadow: '0 6px 14px rgba(60,42,20,0.22)',
@@ -1323,31 +1374,31 @@ export function Seating() {
                                 style={{
                                   borderColor: cloth.inner,
                                   borderRadius:
-                                    t.shape === 'round' || t.shape === 'oval' ? '9999px' : '4px',
+                                    tbl.shape === 'round' || tbl.shape === 'oval' ? '9999px' : '4px',
                                 }}
                                 className="absolute inset-1.5 border"
                               />
 
                               {/* Centerpiece Floral Design */}
-                              {t.shape === 'round' && (
+                              {tbl.shape === 'round' && (
                                 <div className="opacity-85">
                                   <FloralCenterpieceSvg size={38} />
                                 </div>
                               )}
-                              {t.shape === 'oval' && (
+                              {tbl.shape === 'oval' && (
                                 <div className="flex items-center gap-3 opacity-85">
                                   <FloralCenterpieceSvg size={30} />
                                   <FloralCenterpieceSvg size={30} />
                                 </div>
                               )}
-                              {(t.shape === 'rect' || t.shape === 'imperial') && (
+                              {(tbl.shape === 'rect' || tbl.shape === 'imperial') && (
                                 <div className="flex items-center gap-2 opacity-85">
                                   <FloralCenterpieceSvg size={26} />
                                   <FloralCenterpieceSvg size={28} />
-                                  {t.shape === 'imperial' && <FloralCenterpieceSvg size={26} />}
+                                  {tbl.shape === 'imperial' && <FloralCenterpieceSvg size={26} />}
                                 </div>
                               )}
-                              {t.shape === 'couple' && (
+                              {tbl.shape === 'couple' && (
                                 <div className="absolute bottom-1 left-4 right-4 h-3 rounded-full bg-[#5b7b48]/85 flex items-center justify-around px-2">
                                   <span className="h-2 w-2 rounded-full bg-white block" />
                                   <span className="h-2.5 w-2.5 rounded-full bg-[#fff7e6] block" />
@@ -1361,7 +1412,7 @@ export function Seating() {
                               <div
                                 style={{
                                   backgroundColor:
-                                    t.color === '#0d7377' ? 'rgba(9,83,86,0.78)' : 'rgba(255,253,248,0.88)',
+                                    tbl.color === '#0d7377' ? 'rgba(9,83,86,0.78)' : 'rgba(255,253,248,0.88)',
                                 }}
                                 className="relative z-10 px-2 py-0.5 rounded-md text-center max-w-[90%] shadow-2xs"
                               >
@@ -1369,7 +1420,7 @@ export function Seating() {
                                   style={{ color: cloth.text }}
                                   className="text-[11px] font-bold leading-tight truncate"
                                 >
-                                  {t.name}
+                                  {tbl.name}
                                 </div>
                                 <div
                                   style={{ color: cloth.subText }}
@@ -1382,18 +1433,79 @@ export function Seating() {
                           </>
                         )}
 
-                        {/* Resize Handle when selected */}
-                        {isSelected && !is3D && (
-                          <div
-                            data-resize-handle="true"
-                            onPointerDown={(e) => startResize(e, t)}
-                            title="Redimensionner"
-                            style={{
-                              left: margin + tableW - 10,
-                              top: margin + tableH - 10,
+                        {/* Lock indicator badge on locked elements */}
+                        {isLocked && (
+                          <button
+                            type="button"
+                            data-lock-toggle="true"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleLock(tbl);
                             }}
-                            className="absolute h-5 w-5 rounded-full bg-[#0d7377] border-2 border-white shadow cursor-nwse-resize touch-none z-40"
-                          />
+                            title={t('seating.unlockElement')}
+                            aria-label={`${t('seating.unlockElement')} ${tbl.name}`}
+                            style={{ transform: `rotate(${-currentRot}deg)` }}
+                            className="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-amber-500 text-stone-950 border-2 border-white shadow-md flex items-center justify-center z-40 cursor-pointer hover:bg-amber-400 transition"
+                          >
+                            <Lock className="h-3 w-3" aria-hidden="true" />
+                          </button>
+                        )}
+
+                        {/* Interactive Rotation Handle & Resize Handle when selected and unlocked */}
+                        {isSelected && !is3D && !isLocked && (
+                          <>
+                            {/* Top Rotation Stem + Knob */}
+                            <div
+                              className="absolute left-1/2 -translate-x-1/2 -top-8 flex flex-col items-center z-40"
+                            >
+                              {rotateState?.id === tbl.id && (
+                                <span
+                                  style={{ transform: `rotate(${-currentRot}deg)` }}
+                                  className="mb-1 px-1.5 py-0.5 rounded bg-stone-900 text-white text-[10px] font-mono-code font-bold shadow pointer-events-none"
+                                >
+                                  {currentRot}°
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                data-rotate-handle="true"
+                                onPointerDown={(e) => startRotate(e, tbl, boxW, boxH)}
+                                title={t('seating.dragToRotate')}
+                                aria-label={t('seating.dragToRotate')}
+                                className="h-6 w-6 rounded-full bg-[#c9a227] hover:bg-[#b8901d] text-stone-950 border-2 border-white shadow-md flex items-center justify-center cursor-grab active:cursor-grabbing touch-none"
+                              >
+                                <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                              <div className="w-0.5 h-2.5 bg-[#0d7377]" />
+                            </div>
+
+                            {/* Quick Lock Button on top-left when selected */}
+                            <button
+                              type="button"
+                              data-lock-toggle="true"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleLock(tbl);
+                              }}
+                              title={t('seating.lockElement')}
+                              aria-label={`${t('seating.lockElement')} ${tbl.name}`}
+                              style={{ transform: `rotate(${-currentRot}deg)` }}
+                              className="absolute -top-2 -left-2 h-6 w-6 rounded-full bg-white text-stone-700 border border-stone-300 shadow-md flex items-center justify-center z-40 cursor-pointer hover:border-amber-500 hover:text-amber-700 transition"
+                            >
+                              <Unlock className="h-3 w-3" aria-hidden="true" />
+                            </button>
+
+                            {/* Resize Handle */}
+                            <div
+                              data-resize-handle="true"
+                              onPointerDown={(e) => startResize(e, tbl)}
+                              style={{
+                                left: margin + tableW - 10,
+                                top: margin + tableH - 10,
+                              }}
+                              className="absolute h-5 w-5 rounded-full bg-[#0d7377] border-2 border-white shadow cursor-nwse-resize touch-none z-40"
+                            />
+                          </>
                         )}
                       </div>
                     );
@@ -1407,24 +1519,24 @@ export function Seating() {
           <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] px-5 py-3.5 flex flex-wrap items-center justify-between gap-4 shadow-2xs">
             <div className="flex flex-wrap items-center gap-6">
               <div>
-                <div className="text-[11px] text-stone-500 uppercase tracking-wider font-semibold">Salle</div>
+                <div className="text-[11px] text-stone-500 uppercase tracking-wider font-semibold">{t('seating.room')}</div>
                 <div className="text-base font-bold text-stone-900 dark:text-stone-100">120 m²</div>
               </div>
               <div className="h-7 w-px bg-stone-200 dark:bg-stone-800" />
               <div>
-                <div className="text-[11px] text-stone-500 uppercase tracking-wider font-semibold">Invités placés</div>
+                <div className="text-[11px] text-stone-500 uppercase tracking-wider font-semibold">{t('seating.placed')}</div>
                 <div className="text-base font-bold text-emerald-700 dark:text-emerald-400">
                   {placedCount} / {totalSeats}
                 </div>
               </div>
               <div className="h-7 w-px bg-stone-200 dark:bg-stone-800" />
               <div>
-                <div className="text-[11px] text-stone-500 uppercase tracking-wider font-semibold">Tables</div>
+                <div className="text-[11px] text-stone-500 uppercase tracking-wider font-semibold">{t('seating.tables')}</div>
                 <div className="text-base font-bold text-stone-900 dark:text-stone-100">{seatingTables.length}</div>
               </div>
               <div className="h-7 w-px bg-stone-200 dark:bg-stone-800 hidden sm:block" />
               <div className="hidden sm:block">
-                <div className="text-[11px] text-stone-500 uppercase tracking-wider font-semibold">À placer</div>
+                <div className="text-[11px] text-stone-500 uppercase tracking-wider font-semibold">{t('seating.toPlace')}</div>
                 <div className="text-base font-bold text-amber-700 dark:text-amber-400">
                   {unassignedGuests.length}
                 </div>
@@ -1433,13 +1545,13 @@ export function Seating() {
 
             <div className="flex items-center gap-3 text-xs text-stone-600 dark:text-stone-400">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-red-700" /> Couple (2)
+                <span className="h-2.5 w-2.5 rounded-full bg-red-700" /> {t('seating.coupleLegend')}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-700" /> Singleton (1)
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-700" /> {t('seating.singleLegend')}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#efe6d5] border border-stone-400" /> Libre
+                <span className="h-2.5 w-2.5 rounded-full bg-[#efe6d5] border border-stone-400" /> {t('seating.freeLegend')}
               </span>
             </div>
           </div>
@@ -1459,7 +1571,7 @@ export function Seating() {
                     : 'border-transparent text-stone-500 hover:text-stone-800 dark:hover:text-stone-200'
                 }`}
               >
-                Éléments
+                {t('seating.tabElements')}
               </button>
               <button
                 type="button"
@@ -1470,74 +1582,84 @@ export function Seating() {
                     : 'border-transparent text-stone-500 hover:text-stone-800 dark:hover:text-stone-200'
                 }`}
               >
-                Disposition
+                {t('seating.tabLayout')}
               </button>
             </div>
 
             {rightTab === 'elements' ? (
               <div className="p-4 space-y-5 max-h-[430px] overflow-y-auto">
                 <div>
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500 mb-2.5">Tables</h2>
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500 mb-2.5">
+                    {t('seating.tables')}
+                  </h2>
                   <div className="grid grid-cols-3 gap-2">
                     {(Object.entries(ELEMENT_PRESETS) as Array<[ElementPresetKey, PresetMeta]>)
                       .filter(([, meta]) => meta.section === 'tables')
-                      .map(([key, meta]) => (
-                        <button
-                          key={key}
-                          type="button"
-                          draggable
-                          onDragStart={(e) => {
-                            draggingPresetRef.current = key;
-                            e.dataTransfer.setData('application/x-acm-preset', key);
-                            e.dataTransfer.setData('text/plain', key);
-                          }}
-                          onDragEnd={() => {
-                            draggingPresetRef.current = null;
-                            setDropPreview(null);
-                          }}
-                          onClick={() => addPresetAt(key)}
-                          className="rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50/70 dark:bg-stone-900/50 hover:border-[#0d7377] dark:hover:border-[#c9a227] p-2 text-center transition cursor-pointer group"
-                        >
-                          <PresetThumbnail presetKey={key} />
-                          <div className="mt-1 text-[11px] font-semibold text-stone-800 dark:text-stone-200 leading-tight">
-                            {meta.title}
-                          </div>
-                          {meta.subtitle && (
-                            <div className="text-[10px] text-stone-500 dark:text-stone-400">{meta.subtitle}</div>
-                          )}
-                        </button>
-                      ))}
+                      .map(([key]) => {
+                        const loc = translatePresetTitle(key, lang);
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            draggable
+                            onDragStart={(e) => {
+                              draggingPresetRef.current = key;
+                              e.dataTransfer.setData('application/x-acm-preset', key);
+                              e.dataTransfer.setData('text/plain', key);
+                            }}
+                            onDragEnd={() => {
+                              draggingPresetRef.current = null;
+                              setDropPreview(null);
+                            }}
+                            onClick={() => addPresetAt(key)}
+                            className="rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50/70 dark:bg-stone-900/50 hover:border-[#0d7377] dark:hover:border-[#c9a227] p-2 text-center active:scale-[0.98] transition cursor-pointer group"
+                          >
+                            <PresetThumbnail presetKey={key} />
+                            <div className="mt-1 text-[11px] font-semibold text-stone-800 dark:text-stone-200 leading-tight">
+                              {loc.title}
+                            </div>
+                            {loc.subtitle && (
+                              <div className="text-[10px] text-stone-500 dark:text-stone-400">{loc.subtitle}</div>
+                            )}
+                          </button>
+                        );
+                      })}
                   </div>
                 </div>
 
                 <div>
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500 mb-2.5">Autres éléments</h2>
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500 mb-2.5">
+                    {t('seating.others')}
+                  </h2>
                   <div className="grid grid-cols-3 gap-2">
                     {(Object.entries(ELEMENT_PRESETS) as Array<[ElementPresetKey, PresetMeta]>)
                       .filter(([, meta]) => meta.section === 'others')
-                      .map(([key, meta]) => (
-                        <button
-                          key={key}
-                          type="button"
-                          draggable
-                          onDragStart={(e) => {
-                            draggingPresetRef.current = key;
-                            e.dataTransfer.setData('application/x-acm-preset', key);
-                            e.dataTransfer.setData('text/plain', key);
-                          }}
-                          onDragEnd={() => {
-                            draggingPresetRef.current = null;
-                            setDropPreview(null);
-                          }}
-                          onClick={() => addPresetAt(key)}
-                          className="rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50/70 dark:bg-stone-900/50 hover:border-[#0d7377] dark:hover:border-[#c9a227] p-2 text-center transition cursor-pointer"
-                        >
-                          <PresetThumbnail presetKey={key} />
-                          <div className="mt-1 text-[11px] font-semibold text-stone-800 dark:text-stone-200 leading-tight">
-                            {meta.title}
-                          </div>
-                        </button>
-                      ))}
+                      .map(([key]) => {
+                        const loc = translatePresetTitle(key, lang);
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            draggable
+                            onDragStart={(e) => {
+                              draggingPresetRef.current = key;
+                              e.dataTransfer.setData('application/x-acm-preset', key);
+                              e.dataTransfer.setData('text/plain', key);
+                            }}
+                            onDragEnd={() => {
+                              draggingPresetRef.current = null;
+                              setDropPreview(null);
+                            }}
+                            onClick={() => addPresetAt(key)}
+                            className="rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50/70 dark:bg-stone-900/50 hover:border-[#0d7377] dark:hover:border-[#c9a227] p-2 text-center active:scale-[0.98] transition cursor-pointer"
+                          >
+                            <PresetThumbnail presetKey={key} />
+                            <div className="mt-1 text-[11px] font-semibold text-stone-800 dark:text-stone-200 leading-tight">
+                              {loc.title}
+                            </div>
+                          </button>
+                        );
+                      })}
                   </div>
                 </div>
               </div>
@@ -1546,18 +1668,17 @@ export function Seating() {
                 <div className="rounded-xl border border-[#c9a227]/40 bg-amber-50/60 dark:bg-amber-950/20 p-3.5 space-y-2.5">
                   <div className="flex items-center gap-2 text-xs font-bold text-[#8b6b10] dark:text-[#e8d48b]">
                     <Layers className="h-4 w-4" aria-hidden="true" />
-                    Agencement complet inspiré du modèle
+                    {t('seating.layoutTitle')}
                   </div>
                   <p className="text-xs text-stone-600 dark:text-stone-400 leading-relaxed">
-                    Applique automatiquement l&apos;estrade, la table d&apos;honneur, la piste de danse illuminée, 8
-                    tables rondes (80 places), le bar, le coin lounge et les plantes.
+                    {t('seating.layoutDesc')}
                   </p>
                   <button
                     type="button"
                     onClick={handleApplyModelLayout}
-                    className="w-full min-h-[40px] rounded-xl bg-stone-900 dark:bg-[#c9a227] text-white dark:text-stone-950 text-xs font-bold hover:opacity-90 transition cursor-pointer"
+                    className="btn-primary !w-full !min-h-[40px] !text-xs"
                   >
-                    Appliquer ce plan modèle
+                    {t('seating.applyModel')}
                   </button>
                 </div>
 
@@ -1565,7 +1686,7 @@ export function Seating() {
                   <label className="flex items-center justify-between gap-2 text-sm cursor-pointer">
                     <span className="inline-flex items-center gap-2 text-stone-700 dark:text-stone-300">
                       <Grid3X3 className="h-4 w-4 text-stone-400" aria-hidden="true" />
-                      Afficher la grille
+                      {t('seating.showGrid')}
                     </span>
                     <input
                       type="checkbox"
@@ -1577,7 +1698,7 @@ export function Seating() {
                   <label className="flex items-center justify-between gap-2 text-sm cursor-pointer">
                     <span className="inline-flex items-center gap-2 text-stone-700 dark:text-stone-300">
                       <Users className="h-4 w-4 text-stone-400" aria-hidden="true" />
-                      Initiales sur les sièges occupés
+                      {t('seating.showInitials')}
                     </span>
                     <input
                       type="checkbox"
@@ -1589,10 +1710,10 @@ export function Seating() {
                   <button
                     type="button"
                     onClick={() => setZoom(0.78)}
-                    className="w-full min-h-[38px] inline-flex items-center justify-center gap-2 rounded-xl border border-stone-200 dark:border-stone-700 text-xs font-semibold hover:border-[#0d7377] cursor-pointer"
+                    className="btn-secondary !w-full !min-h-[38px] !text-xs"
                   >
                     <Compass className="h-3.5 w-3.5" aria-hidden="true" />
-                    Réinitialiser le zoom (78%)
+                    {t('seating.resetZoom')}
                   </button>
                 </div>
               </div>
@@ -1605,69 +1726,152 @@ export function Seating() {
               <div className="py-6 text-center space-y-2 text-stone-500">
                 <Users className="h-7 w-7 mx-auto opacity-40" aria-hidden="true" />
                 <p className="text-xs">
-                  Cliquez sur une table ou un élément du plan pour le personnaliser et placer vos invités.
+                  {t('seating.emptyInspector')}
                 </p>
               </div>
             ) : (
               <>
                 <div className="flex items-start justify-between gap-2 border-b border-stone-100 dark:border-stone-800 pb-3">
-                  <div>
-                    <div className="text-sm font-bold text-stone-900 dark:text-stone-100">Table sélectionnée</div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-sm font-bold text-stone-900 dark:text-stone-100 truncate">
+                        {t('seating.selectedTable')}
+                      </span>
+                      {selectedTable.locked && (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 px-1.5 py-0.5 text-[10px] font-bold">
+                          <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                          {t('seating.lockedBadge')}
+                        </span>
+                      )}
+                    </div>
                     <div className="text-xs text-stone-500 dark:text-stone-400">
-                      {getShapeTypeLabel(selectedTable)}
+                      {translateShapeLabel(selectedTable.shape, selectedTable.capacity, lang)}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
+                      onClick={() => toggleLock(selectedTable)}
+                      title={selectedTable.locked ? t('seating.unlockElement') : t('seating.lockElement')}
+                      aria-label={selectedTable.locked ? t('seating.unlockElement') : t('seating.lockElement')}
+                      aria-pressed={Boolean(selectedTable.locked)}
+                      className={`btn-icon !p-1.5 border transition ${
+                        selectedTable.locked
+                          ? 'border-amber-400 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
+                          : 'border-stone-200 dark:border-stone-700 hover:border-amber-500'
+                      }`}
+                    >
+                      {selectedTable.locked ? (
+                        <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        <Unlock className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={Boolean(selectedTable.locked)}
                       onClick={() => {
                         pushUndoSnapshot(selectedTable);
                         upsertTable({ ...selectedTable, rotation: ((selectedTable.rotation || 0) - 15 + 360) % 360 });
                       }}
-                      title="Pivoter -15°"
-                      aria-label="Pivoter à gauche"
-                      className="p-1.5 rounded-lg border border-stone-200 dark:border-stone-700 hover:border-[#0d7377] cursor-pointer"
+                      title={t('seating.rotateLeft')}
+                      aria-label={t('seating.rotateLeft')}
+                      className="btn-icon !p-1.5 border border-stone-200 dark:border-stone-700 hover:border-[#0d7377] disabled:opacity-35 disabled:cursor-not-allowed"
                     >
                       <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
+                      disabled={Boolean(selectedTable.locked)}
                       onClick={() => {
                         pushUndoSnapshot(selectedTable);
                         upsertTable({ ...selectedTable, rotation: ((selectedTable.rotation || 0) + 15) % 360 });
                       }}
-                      title="Pivoter +15°"
-                      aria-label="Pivoter à droite"
-                      className="p-1.5 rounded-lg border border-stone-200 dark:border-stone-700 hover:border-[#0d7377] cursor-pointer"
+                      title={t('seating.rotateRight')}
+                      aria-label={t('seating.rotateRight')}
+                      className="btn-icon !p-1.5 border border-stone-200 dark:border-stone-700 hover:border-[#0d7377] disabled:opacity-35 disabled:cursor-not-allowed"
                     >
                       <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
+                      disabled={Boolean(selectedTable.locked)}
                       onClick={async () => {
                         const ok = await confirmAction({
-                          title: `Supprimer ${selectedTable.name} ?`,
-                          message: 'Les invités placés à cette table seront libérés.',
+                          title: t('seating.deleteTitle', { name: selectedTable.name }),
+                          message: t('seating.deleteMsg'),
                           danger: true,
                         });
                         if (ok) {
                           await deleteTable(selectedTable);
                           setSelectedId(null);
-                          showToast(`${selectedTable.name} supprimé`, 'info');
+                          showToast(t('seating.deletedToast', { name: selectedTable.name }), 'info');
                         }
                       }}
-                      aria-label={`Supprimer ${selectedTable.name}`}
-                      className="p-1.5 rounded-lg border border-red-200 dark:border-red-900 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+                      aria-label={`${t('common.delete')} ${selectedTable.name}`}
+                      className="btn-icon !p-1.5 border border-red-200 dark:border-red-900 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-35 disabled:cursor-not-allowed"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
 
+                {selectedTable.locked && (
+                  <div className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/30 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200 flex items-center justify-between gap-2">
+                    <span className="leading-snug">{t('seating.lockedNotice')}</span>
+                    <button
+                      type="button"
+                      onClick={() => toggleLock(selectedTable)}
+                      className="shrink-0 font-bold underline cursor-pointer"
+                    >
+                      {t('seating.unlockElement')}
+                    </button>
+                  </div>
+                )}
+
+                {/* Rotation slider + quick angle control for ALL elements */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-stone-600 dark:text-stone-400">
+                      {t('seating.rotationAngle')}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono-code text-xs font-bold text-stone-800 dark:text-stone-200">
+                        {selectedTable.rotation || 0}°
+                      </span>
+                      <button
+                        type="button"
+                        disabled={Boolean(selectedTable.locked) || (selectedTable.rotation || 0) === 0}
+                        onClick={() => {
+                          pushUndoSnapshot(selectedTable);
+                          upsertTable({ ...selectedTable, rotation: 0 });
+                        }}
+                        className="rounded-md border border-stone-200 dark:border-stone-700 px-1.5 py-0.5 text-[10px] font-semibold hover:border-[#0d7377] disabled:opacity-35 cursor-pointer"
+                      >
+                        {t('seating.resetRotation')}
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={359}
+                    step={1}
+                    disabled={Boolean(selectedTable.locked)}
+                    value={selectedTable.rotation || 0}
+                    onChange={(e) => {
+                      const next = Number(e.target.value);
+                      upsertTable({ ...selectedTable, rotation: next });
+                    }}
+                    className="w-full accent-[#0d7377] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    aria-label={t('seating.rotationAngle')}
+                  />
+                </div>
+
                 {/* Nom de la table */}
                 <div className="flex items-center justify-between gap-3">
                   <label htmlFor="table-name-input" className="text-xs font-medium text-stone-600 dark:text-stone-400">
-                    Nom de l&apos;élément
+                    {t('seating.elementName')}
                   </label>
                   <input
                     id="table-name-input"
@@ -1689,7 +1893,7 @@ export function Seating() {
                   <>
                     {/* Nombre de places (- 10 +) */}
                     <div className="flex items-center justify-between gap-3">
-                      <span className="text-xs font-medium text-stone-600 dark:text-stone-400">Nombre de places</span>
+                      <span className="text-xs font-medium text-stone-600 dark:text-stone-400">{t('seating.seatCount')}</span>
                       <div className="inline-flex items-center rounded-xl border border-stone-200 dark:border-stone-700 overflow-hidden">
                         <button
                           type="button"
@@ -1698,7 +1902,7 @@ export function Seating() {
                             pushUndoSnapshot(selectedTable);
                             upsertTable({ ...selectedTable, capacity: next });
                           }}
-                          aria-label="Retirer un siège"
+                          aria-label="-1"
                           className="h-9 w-9 flex items-center justify-center hover:bg-stone-100 dark:hover:bg-stone-800 text-sm font-bold cursor-pointer"
                         >
                           −
@@ -1713,7 +1917,7 @@ export function Seating() {
                             pushUndoSnapshot(selectedTable);
                             upsertTable({ ...selectedTable, capacity: next });
                           }}
-                          aria-label="Ajouter un siège"
+                          aria-label="+1"
                           className="h-9 w-9 flex items-center justify-center hover:bg-stone-100 dark:hover:bg-stone-800 text-sm font-bold cursor-pointer"
                         >
                           +
@@ -1723,16 +1927,17 @@ export function Seating() {
 
                     {/* Couleur / Style Swatches */}
                     <div className="flex items-center justify-between gap-3">
-                      <span className="text-xs font-medium text-stone-600 dark:text-stone-400">Couleur / Style</span>
+                      <span className="text-xs font-medium text-stone-600 dark:text-stone-400">{t('seating.colorStyle')}</span>
                       <div className="flex items-center gap-2">
                         {COLOR_SWATCHES.map((sw) => {
                           const active = (selectedTable.color || '#f5efe6').toLowerCase() === sw.hex;
+                          const colorName = translateColorSwatchLabel(sw.hex, lang);
                           return (
                             <button
                               key={sw.hex}
                               type="button"
-                              title={sw.label}
-                              aria-label={`Couleur ${sw.label}`}
+                              title={colorName}
+                              aria-label={colorName}
                               aria-pressed={active}
                               onClick={() => {
                                 pushUndoSnapshot(selectedTable);
@@ -1753,7 +1958,7 @@ export function Seating() {
                     {/* Assign guest */}
                     <div className="pt-2 border-t border-stone-100 dark:border-stone-800 space-y-2">
                       <label className="block text-xs font-semibold text-stone-600 dark:text-stone-400">
-                        Assigner un invité
+                        {t('seating.assignGuest')}
                       </label>
                       <div className="flex gap-2">
                         <select
@@ -1761,10 +1966,10 @@ export function Seating() {
                           onChange={(e) => setAssignGuestId(e.target.value)}
                           className="flex-1 min-h-[38px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-2.5 text-xs"
                         >
-                          <option value="">— Choisir un invité —</option>
+                          <option value="">{t('seating.chooseGuest')}</option>
                           {unassignedGuests.map((g) => (
                             <option key={g.id} value={g.id}>
-                              {g.name} ({g.type})
+                              {g.name} ({translateGuestType(g.type, lang)})
                             </option>
                           ))}
                         </select>
@@ -1772,9 +1977,9 @@ export function Seating() {
                           type="button"
                           disabled={!assignGuestId}
                           onClick={handleAssignGuest}
-                          className="min-h-[38px] rounded-xl bg-stone-900 dark:bg-[#c9a227] px-3 text-xs font-semibold text-white dark:text-stone-950 disabled:opacity-40 cursor-pointer"
+                          className="btn-primary !min-h-[38px] !px-3 !text-xs"
                         >
-                          Placer
+                          {t('seating.place')}
                         </button>
                       </div>
                     </div>
@@ -1782,12 +1987,14 @@ export function Seating() {
                     {/* Occupants */}
                     <div>
                       <div className="text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1.5">
-                        Occupants ({seatSlotsForGuests(guests.filter((g) => g.table === selectedTable.name)).length}/
-                        {selectedTable.capacity})
+                        {t('seating.occupants', {
+                          used: seatSlotsForGuests(guests.filter((g) => g.table === selectedTable.name)).length,
+                          cap: selectedTable.capacity,
+                        })}
                       </div>
                       <div className="divide-y divide-stone-100 dark:divide-stone-800 max-h-40 overflow-y-auto">
                         {guests.filter((g) => g.table === selectedTable.name).length === 0 ? (
-                          <p className="text-xs italic text-stone-400 py-1.5">Aucun invité assigné.</p>
+                          <p className="text-xs italic text-stone-400 py-1.5">{t('seating.noOccupant')}</p>
                         ) : (
                           guests
                             .filter((g) => g.table === selectedTable.name)
@@ -1807,11 +2014,11 @@ export function Seating() {
                                     type="button"
                                     onClick={async () => {
                                       await upsertGuest({ ...g, table: '' });
-                                      showToast('Siège libéré', 'info');
+                                      showToast(t('seating.seatFreed'), 'info');
                                     }}
                                     className="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
                                   >
-                                    Retirer
+                                    {t('seating.removeGuest')}
                                   </button>
                                 </div>
                               );

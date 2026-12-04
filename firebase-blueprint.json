@@ -57,6 +57,7 @@
         "emailServiceId": { "type": "string", "minLength": 0, "maxLength": 120 },
         "emailTemplateId": { "type": "string", "minLength": 0, "maxLength": 120 },
         "emailWebhookUrl": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "entranceAccessCode": { "type": "string", "minLength": 0, "maxLength": 64 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "workspaceId", "allowedUids", "coupleNames", "eventDate", "updatedAt"]
@@ -87,6 +88,8 @@
         "inviteText1": { "type": "string", "minLength": 0, "maxLength": 1000 },
         "inviteText2": { "type": "string", "minLength": 0, "maxLength": 1000 },
         "footerText": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "entranceKeyHash": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "entranceSound": { "type": "boolean" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "coupleNames", "eventDate", "updatedAt"]
@@ -157,6 +160,10 @@
         "locked": { "type": "boolean" },
         "invitationActive": { "type": "boolean" },
         "qrToken": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "submittedPhoneHash": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "checkedIn": { "type": "boolean" },
+        "checkedInAt": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "submittedEntranceHash": { "type": "string", "minLength": 0, "maxLength": 128 },
         "expiresAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -180,6 +187,7 @@
         "w": { "type": "number" },
         "h": { "type": "number" },
         "color": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "locked": { "type": "boolean" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "workspaceId", "allowedUids", "name", "shape", "capacity", "x", "y", "updatedAt"]
@@ -277,7 +285,9 @@
         "guest": { "type": "string", "minLength": 1, "maxLength": 140 },
         "table": { "type": "string", "minLength": 0, "maxLength": 80 },
         "result": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "reason": { "type": "string", "minLength": 0, "maxLength": 200 },
         "payload": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "submittedEntranceHash": { "type": "string", "minLength": 0, "maxLength": 128 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "workspaceId", "allowedUids", "time", "code", "guest", "result", "createdAt"]

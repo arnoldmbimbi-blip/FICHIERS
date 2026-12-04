@@ -1,58 +1,58 @@
 import React, { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
+  BellRing,
   CalendarCheck,
-  Check,
-  Cloud,
-  CloudOff,
   CreditCard,
   FileSpreadsheet,
   GlassWater,
   Home,
   LayoutGrid,
-  Loader2,
   LogOut,
   Menu,
-  Moon,
   Package,
   QrCode,
   Settings,
-  Sun,
   Users,
   X,
   AlertTriangle,
 } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 import { useWedding } from '../context/WeddingContext';
+import { TranslationKey } from '../i18n/translations';
 import { PageId } from '../types';
+import { LanguageSwitcher } from './LanguageSwitcher';
+import { SyncStatusButton, ThemeToggleButton } from './SyncThemeControls';
 
 interface NavSection {
-  title: string;
-  items: Array<{ id: PageId; label: string; icon: React.ComponentType<{ className?: string }> }>;
+  titleKey: TranslationKey;
+  items: Array<{ id: PageId; labelKey: TranslationKey; icon: React.ComponentType<{ className?: string }> }>;
 }
 
 const NAV_SECTIONS: NavSection[] = [
   {
-    title: 'Organisation',
+    titleKey: 'nav.section.org',
     items: [
-      { id: 'dashboard', label: 'Tableau de bord', icon: Home },
-      { id: 'guests', label: 'Invités', icon: Users },
-      { id: 'rsvp', label: 'RSVP', icon: CalendarCheck },
-      { id: 'seating', label: 'Plan de salle', icon: LayoutGrid },
+      { id: 'dashboard', labelKey: 'nav.dashboard', icon: Home },
+      { id: 'guests', labelKey: 'nav.guests', icon: Users },
+      { id: 'rsvp', labelKey: 'nav.rsvp', icon: CalendarCheck },
+      { id: 'seating', labelKey: 'nav.seating', icon: LayoutGrid },
     ],
   },
   {
-    title: 'Finances & Logistique',
+    titleKey: 'nav.section.fin',
     items: [
-      { id: 'budget', label: 'Budget', icon: CreditCard },
-      { id: 'invoices', label: 'Facturation', icon: FileSpreadsheet },
-      { id: 'providers', label: 'Prestataires', icon: Package },
-      { id: 'consumption', label: 'Consommation', icon: GlassWater },
+      { id: 'budget', labelKey: 'nav.budget', icon: CreditCard },
+      { id: 'invoices', labelKey: 'nav.invoices', icon: FileSpreadsheet },
+      { id: 'providers', labelKey: 'nav.providers', icon: Package },
+      { id: 'consumption', labelKey: 'nav.consumption', icon: GlassWater },
     ],
   },
   {
-    title: 'Jour J & Système',
+    titleKey: 'nav.section.day',
     items: [
-      { id: 'entrance', label: "Contrôle d'entrée", icon: QrCode },
-      { id: 'settings', label: 'Paramètres', icon: Settings },
+      { id: 'entrance', labelKey: 'nav.entrance', icon: QrCode },
+      { id: 'settings', labelKey: 'nav.settings', icon: Settings },
     ],
   },
 ];
@@ -65,7 +65,9 @@ interface LayoutProps {
 }
 
 export function Layout({ activePage, onNavigate, quotaExceeded, children }: LayoutProps) {
-  const { user, settings, syncStatus, lastSavedAt, isDark, toggleDark, logout, syncNow, showToast } = useWedding();
+  const { user, settings, syncStatus, lastSavedAt, isDark, toggleDark, logout, syncNow, showToast, unseenRsvpIds } =
+    useWedding();
+  const { t } = useLanguage();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
@@ -81,25 +83,21 @@ export function Layout({ activePage, onNavigate, quotaExceeded, children }: Layo
     setSidebarOpen(false);
   };
 
-  const displayName = user?.displayName || user?.email?.split('@')[0] || 'Organisateur';
+  const displayName = user?.displayName || user?.email?.split('@')[0] || t('nav.organizer');
   const initials = displayName.charAt(0).toUpperCase();
 
-  const savedTimeText = lastSavedAt
-    ? lastSavedAt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-    : null;
+  const unseenCount = unseenRsvpIds.length;
 
   return (
     <div className="min-h-dvh flex flex-col bg-[#f7f4ee] dark:bg-[#11100e] text-stone-900 dark:text-stone-100">
-      {/* Sticky Google Maps Demo Key quota/auth warning banner (Case A) */}
+      {/* Sticky Google Maps Demo Key quota/auth warning banner */}
       {quotaExceeded && (
         <div
           role="alert"
           className="no-print sticky top-0 z-[1200] bg-amber-50 dark:bg-amber-950/90 border-b border-amber-300 dark:border-amber-800 px-4 py-2.5 text-xs sm:text-sm text-amber-900 dark:text-amber-100 flex items-center justify-center gap-2"
         >
           <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-          <span>
-            Quota Google Maps temporairement atteint ou clé invalide. Les liens d'itinéraire externes restent disponibles.
-          </span>
+          <span>{t('nav.quotaWarning')}</span>
         </div>
       )}
 
@@ -116,7 +114,7 @@ export function Layout({ activePage, onNavigate, quotaExceeded, children }: Layo
         {/* Sidebar navigation */}
         <aside
           id="app-sidebar"
-          aria-label="Navigation principale"
+          aria-label={t('nav.mainAria')}
           className={`no-print fixed inset-y-0 left-0 z-50 w-64 bg-[#161412] text-stone-100 flex flex-col border-r border-stone-800/80 transition-transform duration-300 ease-out lg:translate-x-0 lg:static ${
             sidebarOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
           }`}
@@ -137,8 +135,8 @@ export function Layout({ activePage, onNavigate, quotaExceeded, children }: Layo
             <button
               type="button"
               onClick={() => setSidebarOpen(false)}
-              aria-label="Fermer le menu"
-              className="lg:hidden rounded-lg p-2 text-stone-400 hover:text-white hover:bg-white/10 cursor-pointer"
+              aria-label={t('nav.closeMenu')}
+              className="lg:hidden rounded-lg p-2 text-stone-400 hover:text-white hover:bg-white/10 active:scale-95 transition cursor-pointer"
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -146,23 +144,24 @@ export function Layout({ activePage, onNavigate, quotaExceeded, children }: Layo
 
           <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4">
             {NAV_SECTIONS.map((section) => (
-              <div key={section.title}>
+              <div key={section.titleKey}>
                 <div className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-widest text-stone-500">
-                  {section.title}
+                  {t(section.titleKey)}
                 </div>
                 <ul className="space-y-1">
                   {section.items.map((item) => {
                     const Icon = item.icon;
                     const active = activePage === item.id;
+                    const showBadge = item.id === 'rsvp' && unseenCount > 0;
                     return (
                       <li key={item.id}>
                         <button
                           type="button"
                           onClick={() => handleSelectPage(item.id)}
                           aria-current={active ? 'page' : undefined}
-                          className={`w-full min-h-[44px] flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
+                          className={`w-full min-h-[44px] flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-150 cursor-pointer active:scale-[0.98] ${
                             active
-                              ? 'bg-[#c9a227]/15 text-[#e8d48b] font-semibold'
+                              ? 'bg-[#c9a227]/15 text-[#e8d48b] font-semibold shadow-xs'
                               : 'text-stone-300 hover:bg-white/5 hover:text-white'
                           }`}
                         >
@@ -170,7 +169,16 @@ export function Layout({ activePage, onNavigate, quotaExceeded, children }: Layo
                             className={`h-[18px] w-[18px] shrink-0 ${active ? 'text-[#e8d48b]' : 'text-stone-400'}`}
                             aria-hidden="true"
                           />
-                          <span className="truncate">{item.label}</span>
+                          <span className="truncate flex-1 text-left">{t(item.labelKey)}</span>
+                          {showBadge && (
+                            <span
+                              className="inline-flex items-center gap-1 rounded-md bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white shadow-xs"
+                              aria-label={t('rsvpAlert.banner', { count: unseenCount })}
+                            >
+                              <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" aria-hidden="true" />
+                              {unseenCount}
+                            </span>
+                          )}
                         </button>
                       </li>
                     );
@@ -200,9 +208,9 @@ export function Layout({ activePage, onNavigate, quotaExceeded, children }: Layo
               <button
                 type="button"
                 onClick={logout}
-                title="Se déconnecter"
-                aria-label="Se déconnecter"
-                className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-stone-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
+                title={t('nav.logout')}
+                aria-label={t('nav.logout')}
+                className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-stone-400 hover:text-white hover:bg-white/10 active:scale-95 transition cursor-pointer"
               >
                 <LogOut className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -222,8 +230,8 @@ export function Layout({ activePage, onNavigate, quotaExceeded, children }: Layo
                 onClick={() => setSidebarOpen(true)}
                 aria-expanded={sidebarOpen}
                 aria-controls="app-sidebar"
-                aria-label="Ouvrir le menu de navigation"
-                className="lg:hidden min-h-[44px] min-w-[44px] -ml-1 flex items-center justify-center rounded-xl text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
+                aria-label={t('nav.openMenu')}
+                className="lg:hidden min-h-[44px] min-w-[44px] -ml-1 flex items-center justify-center rounded-xl text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 active:scale-95 transition cursor-pointer"
               >
                 <Menu className="h-5 w-5" aria-hidden="true" />
               </button>
@@ -237,66 +245,47 @@ export function Layout({ activePage, onNavigate, quotaExceeded, children }: Layo
               </div>
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 sm:gap-2.5">
+              {/* New RSVP notifications quick-jump button */}
+              <AnimatePresence>
+                {unseenCount > 0 && (
+                  <motion.button
+                    key="rsvp-alert-chip"
+                    initial={{ opacity: 0, scale: 0.9, y: -4 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.9, y: -4 }}
+                    transition={{ duration: 0.2 }}
+                    type="button"
+                    onClick={() => handleSelectPage('rsvp')}
+                    title={t('rsvpAlert.banner', { count: unseenCount })}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 px-2.5 py-1.5 text-xs font-bold text-rose-700 dark:text-rose-200 shadow-xs hover:bg-rose-100 dark:hover:bg-rose-900/60 active:scale-[0.97] transition cursor-pointer"
+                  >
+                    <BellRing className="h-3.5 w-3.5 text-rose-600 dark:text-rose-300 animate-pulse" aria-hidden="true" />
+                    <span className="hidden md:inline">{t('rsvpAlert.banner', { count: unseenCount })}</span>
+                    <span className="md:hidden">{unseenCount}</span>
+                  </motion.button>
+                )}
+              </AnimatePresence>
+
+              {/* Language switcher FR / EN */}
+              <LanguageSwitcher />
+
               {/* Auto-save & real-time sync button */}
-              <button
-                type="button"
-                onClick={async () => {
+              <SyncStatusButton
+                syncStatus={syncStatus}
+                lastSavedAt={lastSavedAt}
+                onSync={async () => {
                   const ok = await syncNow();
                   if (ok) {
-                    showToast('Paramètres et données synchronisés avec le cloud', 'success');
+                    showToast(t('sync.toastOk'), 'success');
                   } else {
-                    showToast('Synchronisation impossible — vérifiez votre connexion', 'error');
+                    showToast(t('sync.toastFail'), 'error');
                   }
                 }}
-                disabled={syncStatus === 'saving'}
-                title="Synchroniser maintenant avec le cloud"
-                aria-label="Synchroniser maintenant avec le cloud"
-                aria-live="polite"
-                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium border transition cursor-pointer disabled:opacity-70 ${
-                  syncStatus === 'saving'
-                    ? 'border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200'
-                    : syncStatus === 'offline' || syncStatus === 'error'
-                      ? 'border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-950/80'
-                      : 'border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:border-emerald-400'
-                }`}
-              >
-                {syncStatus === 'saving' ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                    <span className="hidden xs:inline">Sauvegarde…</span>
-                  </>
-                ) : syncStatus === 'offline' ? (
-                  <>
-                    <CloudOff className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Hors ligne</span>
-                  </>
-                ) : syncStatus === 'error' ? (
-                  <>
-                    <CloudOff className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Erreur sync</span>
-                  </>
-                ) : (
-                  <>
-                    <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
-                    <Check className="h-3 w-3 -ml-1" aria-hidden="true" />
-                    <span className="hidden sm:inline">
-                      Synchronisé{savedTimeText ? ` · ${savedTimeText}` : ''}
-                    </span>
-                  </>
-                )}
-              </button>
+              />
 
               {/* Dark mode toggle */}
-              <button
-                type="button"
-                onClick={toggleDark}
-                aria-label={isDark ? 'Activer le mode clair' : 'Activer le mode sombre'}
-                title={isDark ? 'Mode clair' : 'Mode sombre'}
-                className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 hover:border-[#c9a227] transition cursor-pointer"
-              >
-                {isDark ? <Sun className="h-4 w-4 text-[#e8d48b]" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
-              </button>
+              <ThemeToggleButton isDark={isDark} onToggle={toggleDark} />
             </div>
           </header>
 

@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import QRCode from 'qrcode';
 import { buildQRPayload, Guest, TableElement, TableShape, formatMoney } from '../types';
+import { Language, translate, translateCheckinResult, translateGuestType, translateRsvpStatus } from '../i18n/translations';
 
 export function exportSimpleTablePdf(
   title: string,
@@ -45,6 +46,7 @@ export function exportSimpleTablePdf(
   pdf.setFontSize(8.5);
   pdf.setTextColor(55, 50, 46);
 
+  const maxChars = headers.length <= 3 ? 38 : 28;
   for (const row of rows) {
     if (y > 278) {
       pdf.addPage();
@@ -52,7 +54,7 @@ export function exportSimpleTablePdf(
       drawHeader();
     }
     row.forEach((cell, idx) => {
-      const text = String(cell || '—').slice(0, 28);
+      const text = String(cell || '—').slice(0, maxChars);
       pdf.text(text, 16 + idx * colW, y);
     });
     pdf.setDrawColor(235, 230, 222);
@@ -63,7 +65,7 @@ export function exportSimpleTablePdf(
   pdf.save(filename);
 }
 
-export async function exportBulkQRCodesPdf(coupleNames: string, guests: Guest[]) {
+export async function exportBulkQRCodesPdf(coupleNames: string, guests: Guest[], lang: Language = 'fr') {
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const W = 210;
   const cols = 3;
@@ -82,11 +84,13 @@ export async function exportBulkQRCodesPdf(coupleNames: string, guests: Guest[])
       pdf.setFont('helvetica', 'bold');
       pdf.setFontSize(11);
       pdf.setTextColor(26, 24, 22);
-      pdf.text(`Codes QR Invités — ${coupleNames}`, 14, 14);
+      pdf.text(translate(lang, 'pdf.qrTitle', { couple: coupleNames }), 14, 14);
       pdf.setFont('helvetica', 'normal');
       pdf.setFontSize(8);
       pdf.setTextColor(120, 110, 100);
-      pdf.text(`${guests.length} pass générés · Page ${pageIndex}`, W - 14, 14, { align: 'right' });
+      pdf.text(translate(lang, 'pdf.qrSubtitle', { count: guests.length, page: pageIndex }), W - 14, 14, {
+        align: 'right',
+      });
     }
 
     const g = guests[i];
@@ -117,8 +121,10 @@ export async function exportBulkQRCodesPdf(coupleNames: string, guests: Guest[])
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(7.5);
     pdf.setTextColor(90, 85, 80);
-    pdf.text(`${g.type} · Table : ${g.table || '—'}`, x + cardW / 2, y + 64, { align: 'center' });
-    pdf.text(`RSVP : ${g.rsvp}`, x + cardW / 2, y + 69, { align: 'center' });
+    pdf.text(`${translateGuestType(g.type, lang)} · Table : ${g.table || '—'}`, x + cardW / 2, y + 64, {
+      align: 'center',
+    });
+    pdf.text(`RSVP : ${translateRsvpStatus(g.rsvp, lang)}`, x + cardW / 2, y + 69, { align: 'center' });
   }
 
   pdf.save(`QR-Invites-${coupleNames.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`);
@@ -769,7 +775,7 @@ function renderFloorPlanCanvas(coupleNames: string, tables: TableElement[], gues
   return canvas.toDataURL('image/png');
 }
 
-export function exportSeatingPdf(coupleNames: string, tables: TableElement[], guests: Guest[]) {
+export function exportSeatingPdf(coupleNames: string, tables: TableElement[], guests: Guest[], lang: Language = 'fr') {
   const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
   const W = 297;
   const H = 210;
@@ -784,17 +790,22 @@ export function exportSeatingPdf(coupleNames: string, tables: TableElement[], gu
   pdf.setTextColor(232, 212, 139);
   pdf.setFont('helvetica', 'bold');
   pdf.setFontSize(13);
-  pdf.text(`Plan de salle — ${coupleNames}`, 12, 10);
+  pdf.text(translate(lang, 'pdf.seatingTitle', { couple: coupleNames }), 12, 10);
   pdf.setTextColor(215, 210, 200);
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(8.5);
   pdf.text(
-    `${seatingTables.length} tables · ${placedCount} / ${totalSeats} places occupées · ${tables.length} éléments`,
+    translate(lang, 'pdf.seatingStats', {
+      tables: seatingTables.length,
+      placed: placedCount,
+      seats: totalSeats,
+      elements: tables.length,
+    }),
     W - 12,
     10,
     { align: 'right' },
   );
-  pdf.text('Disposition architecturale complète de la réception', 12, 16);
+  pdf.text(translate(lang, 'pdf.seatingSubtitle'), 12, 16);
 
   // Render & embed architectural floor plan diagram
   const floorPlanImg = renderFloorPlanCanvas(coupleNames, tables, guests);
@@ -818,9 +829,9 @@ export function exportSeatingPdf(coupleNames: string, tables: TableElement[], gu
   pdf.setTextColor(55, 50, 46);
 
   const legendItems: Array<{ label: string; color: [number, number, number]; x: number }> = [
-    { label: 'Couple / Mariés (2 places)', color: [185, 28, 28], x: 18 },
-    { label: 'Singleton (1 place)', color: [21, 128, 61], x: 78 },
-    { label: 'Siège libre', color: [224, 210, 186], x: 132 },
+    { label: translate(lang, 'pdf.legendCouple'), color: [185, 28, 28], x: 18 },
+    { label: translate(lang, 'pdf.legendSingle'), color: [21, 128, 61], x: 82 },
+    { label: translate(lang, 'pdf.legendFree'), color: [224, 210, 186], x: 136 },
   ];
   legendItems.forEach((item) => {
     pdf.setFillColor(...item.color);
@@ -829,7 +840,7 @@ export function exportSeatingPdf(coupleNames: string, tables: TableElement[], gu
   });
   pdf.setFont('helvetica', 'normal');
   pdf.setTextColor(100, 92, 84);
-  pdf.text('Initiale sur chaque siège = première lettre du nom de l’invité', W - 16, legY, { align: 'right' });
+  pdf.text(translate(lang, 'pdf.legendInitial'), W - 16, legY, { align: 'right' });
 
   // Page 2: Guest assignment directory per table
   if (seatingTables.length > 0) {
@@ -841,11 +852,11 @@ export function exportSeatingPdf(coupleNames: string, tables: TableElement[], gu
     pdf.setTextColor(232, 212, 139);
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(13);
-    pdf.text(`Répartition des invités par table — ${coupleNames}`, 14, 12);
+    pdf.text(translate(lang, 'pdf.repartitionTitle', { couple: coupleNames }), 14, 12);
     pdf.setTextColor(215, 210, 200);
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(8.5);
-    pdf.text(`${seatingTables.length} tables · ${placedCount} invité(s) placé(s)`, 14, 19);
+    pdf.text(translate(lang, 'pdf.repartitionStats', { tables: seatingTables.length, placed: placedCount }), 14, 19);
 
     y = 32;
     const drawTableHeader = () => {
@@ -854,10 +865,10 @@ export function exportSeatingPdf(coupleNames: string, tables: TableElement[], gu
       pdf.setFont('helvetica', 'bold');
       pdf.setFontSize(8.5);
       pdf.setTextColor(26, 24, 22);
-      pdf.text('Table', 16, y);
-      pdf.text('Places', 64, y);
-      pdf.text('Invité', 96, y);
-      pdf.text('Type', 165, y);
+      pdf.text(translate(lang, 'pdf.colTable'), 16, y);
+      pdf.text(translate(lang, 'pdf.colSeats'), 64, y);
+      pdf.text(translate(lang, 'pdf.colGuest'), 96, y);
+      pdf.text(translate(lang, 'pdf.colType'), 165, y);
       y += 7;
     };
     drawTableHeader();
@@ -874,9 +885,9 @@ export function exportSeatingPdf(coupleNames: string, tables: TableElement[], gu
             idx === 0 ? t.name : '',
             idx === 0 ? `${slots.length}/${t.capacity}` : '',
             g.name,
-            g.type,
+            translateGuestType(g.type, lang),
           ])
-        : [[t.name, `0/${t.capacity}`, '— (aucun invité assigné)', '—']];
+        : [[t.name, `0/${t.capacity}`, translate(lang, 'pdf.noGuestAssigned'), '—']];
 
       rows.forEach((r) => {
         if (y > 278) {
@@ -895,7 +906,7 @@ export function exportSeatingPdf(coupleNames: string, tables: TableElement[], gu
     });
   }
 
-  pdf.save('Plan-de-salle.pdf');
+  pdf.save(lang === 'en' ? 'Floor-Plan.pdf' : 'Plan-de-salle.pdf');
 }
 
 export function exportBudgetPdf(
@@ -903,13 +914,287 @@ export function exportBudgetPdf(
   planned: number,
   totalSpent: number,
   expenses: Array<{ name: string; category: string; amount: number }>,
+  lang: Language = 'fr',
 ) {
-  const rows = expenses.map((e) => [e.name, e.category, formatMoney(e.amount)]);
+  const rows = expenses.map((e) => [e.name, e.category, formatMoney(e.amount, lang)]);
   exportSimpleTablePdf(
-    `Budget Mariage — ${coupleNames}`,
-    `Prévu : ${formatMoney(planned)} · Dépensé : ${formatMoney(totalSpent)} · Reste : ${formatMoney(planned - totalSpent)}`,
-    ['Poste de dépense', 'Catégorie', 'Montant'],
+    translate(lang, 'pdf.budgetTitle', { couple: coupleNames }),
+    translate(lang, 'pdf.budgetStats', {
+      planned: formatMoney(planned, lang),
+      spent: formatMoney(totalSpent, lang),
+      rem: formatMoney(planned - totalSpent, lang),
+    }),
+    [translate(lang, 'pdf.budgetColItem'), translate(lang, 'pdf.budgetColCat'), translate(lang, 'pdf.budgetColAmount')],
     rows,
-    'Budget-Mariage.pdf',
+    lang === 'en' ? 'Wedding-Budget.pdf' : 'Budget-Mariage.pdf',
   );
+}
+
+export interface EntrancePdfEntry {
+  time: string;
+  code: string;
+  guest: string;
+  table?: string;
+  result: string;
+  reason?: string;
+}
+
+export function exportEntranceControlPdf(params: {
+  coupleNames: string;
+  eventDate?: string;
+  venue?: string;
+  validatedEntries: EntrancePdfEntry[];
+  refusedEntries: EntrancePdfEntry[];
+  lang?: Language;
+}) {
+  const {
+    coupleNames,
+    eventDate = '',
+    venue = '',
+    validatedEntries,
+    refusedEntries,
+    lang = 'fr',
+  } = params;
+
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const W = 210;
+  const nowStr = new Date().toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  // Top Header Banner
+  pdf.setFillColor(22, 20, 18);
+  pdf.rect(0, 0, W, 30, 'F');
+  pdf.setTextColor(232, 212, 139);
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(14);
+  pdf.text(translate(lang, 'pdf.entTitle', { couple: coupleNames || 'Jennifer & Arnold' }), 14, 13);
+
+  pdf.setTextColor(215, 210, 200);
+  pdf.setFont('helvetica', 'normal');
+  pdf.setFontSize(8.5);
+  const subParts = [
+    eventDate,
+    venue,
+    translate(lang, 'pdf.entGeneratedAt', { date: nowStr }),
+  ].filter(Boolean);
+  pdf.text(subParts.join(' · ').slice(0, 96), 14, 21.5);
+
+  const dupCount = refusedEntries.filter((e) => e.result === 'Doublon refusé').length;
+  const unvalCount = refusedEntries.length - dupCount;
+  const totalCount = validatedEntries.length + refusedEntries.length;
+
+  // KPI Strip
+  let y = 36;
+  const kpis: Array<{
+    label: string;
+    value: string;
+    fill: [number, number, number];
+    text: [number, number, number];
+  }> = [
+    {
+      label: translate(lang, 'ent.validated'),
+      value: String(validatedEntries.length),
+      fill: [236, 253, 245],
+      text: [4, 120, 87],
+    },
+    {
+      label: translate(lang, 'ent.refused'),
+      value: String(unvalCount + dupCount),
+      fill: [254, 242, 242],
+      text: [185, 28, 28],
+    },
+    {
+      label: translate(lang, 'ent.soundAlready'),
+      value: String(dupCount),
+      fill: [255, 251, 235],
+      text: [180, 83, 9],
+    },
+    {
+      label: translate(lang, 'ent.totalScans'),
+      value: String(totalCount),
+      fill: [245, 244, 241],
+      text: [28, 25, 23],
+    },
+  ];
+
+  const cardGap = 3;
+  const cardW = (W - 28 - cardGap * 3) / 4;
+  kpis.forEach((k, idx) => {
+    const cx = 14 + idx * (cardW + cardGap);
+    pdf.setFillColor(...k.fill);
+    pdf.setDrawColor(230, 224, 214);
+    pdf.roundedRect(cx, y, cardW, 15, 2, 2, 'FD');
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(7.2);
+    pdf.setTextColor(100, 92, 84);
+    pdf.text(k.label.slice(0, 22), cx + 3, y + 5.2);
+    pdf.setFontSize(12);
+    pdf.setTextColor(...k.text);
+    pdf.text(k.value, cx + 3, y + 12.2);
+  });
+
+  y += 23;
+
+  // Section 1: Validated Entries
+  const drawValidatedBanner = () => {
+    pdf.setFillColor(236, 253, 245);
+    pdf.setDrawColor(167, 243, 208);
+    pdf.roundedRect(14, y - 5, W - 28, 8.5, 1.5, 1.5, 'FD');
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(9.5);
+    pdf.setTextColor(6, 95, 70);
+    pdf.text(
+      translate(lang, 'pdf.entValidatedSection', { count: validatedEntries.length }),
+      17,
+      y + 0.5,
+    );
+    y += 9;
+  };
+
+  const drawValidatedHeader = () => {
+    pdf.setFillColor(245, 240, 232);
+    pdf.rect(14, y - 4.8, W - 28, 7.5, 'F');
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(8);
+    pdf.setTextColor(26, 24, 22);
+    pdf.text(translate(lang, 'ent.colTime'), 16, y);
+    pdf.text(translate(lang, 'ent.colCode'), 39, y);
+    pdf.text(translate(lang, 'ent.colGuest'), 66, y);
+    pdf.text(translate(lang, 'ent.colTable'), 134, y);
+    pdf.text(translate(lang, 'pdf.entColStatus'), 166, y);
+    y += 7;
+  };
+
+  drawValidatedBanner();
+  drawValidatedHeader();
+
+  pdf.setFont('helvetica', 'normal');
+  pdf.setFontSize(8.2);
+  pdf.setTextColor(55, 50, 46);
+
+  if (validatedEntries.length === 0) {
+    pdf.setFont('helvetica', 'italic');
+    pdf.setTextColor(120, 113, 108);
+    pdf.text(translate(lang, 'pdf.entNoValidated'), 16, y);
+    y += 9;
+  } else {
+    for (const c of validatedEntries) {
+      if (y > 276) {
+        pdf.addPage();
+        y = 18;
+        drawValidatedHeader();
+      }
+      pdf.setFont('courier', 'normal');
+      pdf.setTextColor(55, 50, 46);
+      pdf.text(String(c.time || '—').slice(0, 12), 16, y);
+      pdf.setFont('courier', 'bold');
+      pdf.text(String(c.code || '—').slice(0, 14), 39, y);
+      pdf.setFont('helvetica', 'normal');
+      pdf.text(String(c.guest || '—').slice(0, 34), 66, y);
+      pdf.text(String(c.table || '—').slice(0, 16), 134, y);
+      pdf.setFont('helvetica', 'bold');
+      pdf.setTextColor(4, 120, 87);
+      pdf.text(translateCheckinResult(c.result, lang).slice(0, 18), 166, y);
+
+      pdf.setDrawColor(235, 230, 222);
+      pdf.line(14, y + 2, W - 14, y + 2);
+      y += 7;
+    }
+  }
+
+  y += 6;
+  if (y > 250) {
+    pdf.addPage();
+    y = 20;
+  }
+
+  // Section 2: Refusals & Unvalidated Entries
+  const drawRefusedBanner = () => {
+    pdf.setFillColor(254, 242, 242);
+    pdf.setDrawColor(254, 202, 202);
+    pdf.roundedRect(14, y - 5, W - 28, 8.5, 1.5, 1.5, 'FD');
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(9.5);
+    pdf.setTextColor(153, 27, 27);
+    pdf.text(
+      translate(lang, 'pdf.entRefusedSection', { count: refusedEntries.length }),
+      17,
+      y + 0.5,
+    );
+    y += 9;
+  };
+
+  const drawRefusedHeader = () => {
+    pdf.setFillColor(245, 240, 232);
+    pdf.rect(14, y - 4.8, W - 28, 7.5, 'F');
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(8);
+    pdf.setTextColor(26, 24, 22);
+    pdf.text(translate(lang, 'ent.colTime'), 16, y);
+    pdf.text(translate(lang, 'ent.colCode'), 37, y);
+    pdf.text(translate(lang, 'ent.colGuest'), 62, y);
+    pdf.text(translate(lang, 'ent.colTable'), 112, y);
+    pdf.text(translate(lang, 'pdf.entColReason'), 136, y);
+    y += 7;
+  };
+
+  drawRefusedBanner();
+  drawRefusedHeader();
+
+  if (refusedEntries.length === 0) {
+    pdf.setFont('helvetica', 'italic');
+    pdf.setFontSize(8.2);
+    pdf.setTextColor(120, 113, 108);
+    pdf.text(translate(lang, 'pdf.entNoRefused'), 16, y);
+    y += 8;
+  } else {
+    for (const c of refusedEntries) {
+      const reasonText =
+        c.reason ||
+        (c.result === 'Doublon refusé'
+          ? translate(lang, 'ent.reasonAlready')
+          : c.guest?.includes('(QR)')
+            ? translate(lang, 'ent.reasonInvalidQr')
+            : c.guest === 'Code inconnu' || c.guest === 'Unknown code'
+              ? translate(lang, 'ent.reasonUnknown')
+              : translateCheckinResult(c.result, lang));
+
+      const reasonLines = pdf.splitTextToSize(String(reasonText), 58) as string[];
+      const rowHeight = Math.max(7, reasonLines.length * 4.5 + 2.5);
+
+      if (y + rowHeight > 280) {
+        pdf.addPage();
+        y = 18;
+        drawRefusedHeader();
+      }
+
+      pdf.setFont('courier', 'normal');
+      pdf.setFontSize(8);
+      pdf.setTextColor(55, 50, 46);
+      pdf.text(String(c.time || '—').slice(0, 12), 16, y);
+      pdf.setFont('courier', 'bold');
+      pdf.text(String(c.code || '—').slice(0, 13), 37, y);
+      pdf.setFont('helvetica', 'normal');
+      pdf.text(String(c.guest || '—').slice(0, 26), 62, y);
+      pdf.text(String(c.table || '—').slice(0, 12), 112, y);
+
+      pdf.setFont('helvetica', 'bold');
+      pdf.setTextColor(c.result === 'Doublon refusé' ? 180 : 185, c.result === 'Doublon refusé' ? 83 : 28, c.result === 'Doublon refusé' ? 9 : 28);
+      reasonLines.forEach((line, li) => {
+        pdf.text(line, 136, y + li * 4.2);
+      });
+
+      pdf.setDrawColor(235, 230, 222);
+      pdf.line(14, y + rowHeight - 4.8, W - 14, y + rowHeight - 4.8);
+      y += rowHeight;
+    }
+  }
+
+  const safeCouple = (coupleNames || 'Mariage').replace(/[^a-zA-Z0-9]/g, '_');
+  pdf.save(lang === 'en' ? `Entrance-Control-${safeCouple}.pdf` : `Controle-Entree-${safeCouple}.pdf`);
 }

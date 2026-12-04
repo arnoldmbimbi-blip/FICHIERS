@@ -56,6 +56,51 @@
   font-family: var(--font-mono);
 }
 
+@layer components {
+  .btn-primary {
+    @apply min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl bg-stone-900 dark:bg-[#c9a227] px-4 py-2 text-sm font-semibold text-white dark:text-stone-950 shadow-sm hover:bg-stone-800 dark:hover:bg-[#d8b33a] hover:shadow-md active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .btn-secondary {
+    @apply min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#1b1916] px-3.5 py-2 text-xs sm:text-sm font-semibold text-stone-800 dark:text-stone-200 shadow-2xs hover:border-[#c9a227] hover:bg-stone-50 dark:hover:bg-stone-800/70 active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .btn-crimson {
+    @apply min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#8f0d0d] to-[#730808] px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-sm hover:from-[#a11212] hover:to-[#820b0b] hover:shadow-md active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .btn-emerald {
+    @apply min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-emerald-800 hover:shadow-md active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .btn-danger-outline {
+    @apply min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-200 dark:border-red-900 bg-red-50/90 dark:bg-red-950/35 px-3.5 py-2 text-xs sm:text-sm font-semibold text-red-700 dark:text-red-300 shadow-2xs hover:bg-red-100 dark:hover:bg-red-950/60 hover:border-red-300 dark:hover:border-red-700 active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .btn-danger-solid {
+    @apply min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-red-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-800 active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .btn-icon {
+    @apply inline-flex items-center justify-center rounded-lg p-2 transition-all duration-150 active:scale-95 cursor-pointer;
+  }
+}
+
+@keyframes acm-row-blink {
+  0%, 100% {
+    background-color: transparent;
+    box-shadow: inset 0 0 0 0 rgba(245, 158, 11, 0);
+  }
+  50% {
+    background-color: rgba(245, 158, 11, 0.32);
+    box-shadow: inset 0 0 0 2px rgba(217, 119, 6, 0.85);
+  }
+}
+
+.acm-row-blink {
+  animation: acm-row-blink 0.6s ease-in-out 8;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -84,6 +129,10 @@
   }
 
   .no-print {
+    display: none !important;
+  }
+
+  body:has(.print-modal-portal) > #root {
     display: none !important;
   }
 

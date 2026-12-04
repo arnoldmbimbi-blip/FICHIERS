@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Download, Globe, ImagePlus, RotateCcw, Save, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
 import { useWedding } from '../context/WeddingContext';
+import { useLanguage } from '../context/LanguageContext';
 import { PlaceAutocompleteInput } from '../components/VenueMap';
-import { formatRsvpDeadline, PUBLIC_HOSTING_URL, WeddingSettings } from '../types';
+import { formatRsvpDeadline, PUBLIC_ENTRANCE_PATH, PUBLIC_HOSTING_URL, WeddingSettings } from '../types';
 
 function loadImageFromFile(file: File): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -75,6 +76,7 @@ export function Settings() {
     showToast,
     confirmAction,
   } = useWedding();
+  const { t, lang } = useLanguage();
 
   const [form, setForm] = useState<WeddingSettings>(settings);
   const [collabUid, setCollabUid] = useState('');
@@ -187,7 +189,7 @@ export function Settings() {
       pendingRef.current = null;
       const keys = Object.keys(toSave) as Array<keyof WeddingSettings>;
       commitSave(toSave, keys).catch(() => {
-        showToast('Erreur de synchronisation des paramètres', 'error');
+        showToast(t('set.saveErrorToast'), 'error');
       });
     }, 750);
   };
@@ -220,9 +222,9 @@ export function Settings() {
     pendingRef.current = null;
     try {
       await commitSave(formRef.current, Object.keys(formRef.current) as Array<keyof WeddingSettings>);
-      showToast('Paramètres sauvegardés et synchronisés', 'success');
+      showToast(t('set.savedToast'), 'success');
     } catch {
-      showToast('Erreur de synchronisation des paramètres', 'error');
+      showToast(t('set.saveErrorToast'), 'error');
     }
   };
 
@@ -237,15 +239,15 @@ export function Settings() {
       const dataUrl = await compressImageToDataUrl(file);
       await applyImmediateFields({ [field]: dataUrl });
       showToast(
-        field === 'photoUrl' ? 'Photo principale téléversée et enregistrée' : "Photo de pied d'invitation téléversée et enregistrée",
+        field === 'photoUrl' ? t('set.photoTopSuccess') : t('set.photoBotSuccess'),
         'success',
       );
     } catch (err) {
       console.error('Photo upload failed:', err);
       showToast(
         err instanceof Error && err.message
-          ? `Échec du téléversement : ${err.message}`
-          : "Image trop lourde ou impossible à téléverser",
+          ? t('set.photoError', { msg: err.message })
+          : t('set.photoHeavy'),
         'error',
       );
     } finally {
@@ -258,9 +260,9 @@ export function Settings() {
     setUploadingPhoto(field);
     try {
       await applyImmediateFields({ [field]: '' });
-      showToast('Photo retirée et synchronisée', 'info');
+      showToast(t('set.photoRemoved'), 'info');
     } catch {
-      showToast('Erreur lors de la suppression de la photo', 'error');
+      showToast(t('set.photoRemoveErr'), 'error');
     } finally {
       setUploadingPhoto(null);
     }
@@ -284,7 +286,7 @@ export function Settings() {
     a.download = `ACM-Backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast('Sauvegarde JSON téléchargée', 'success');
+    showToast(t('set.jsonDownloaded'), 'success');
   };
 
   return (
@@ -292,29 +294,29 @@ export function Settings() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="font-serif-display text-2xl sm:text-3xl font-bold text-stone-900 dark:text-stone-100">
-            Paramètres du mariage
+            {t('set.title')}
           </h1>
           <p className="text-sm text-stone-600 dark:text-stone-400">
-            Chaque modification est automatiquement sauvegardée et synchronisée en temps réel
+            {t('set.subtitle')}
           </p>
         </div>
 
         <button
           type="button"
           onClick={handleSaveImmediate}
-          className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-stone-900 dark:bg-[#c9a227] px-4 py-2 text-sm font-semibold text-white dark:text-stone-950 cursor-pointer"
+          className="btn-primary"
         >
           <Save className="h-4 w-4" aria-hidden="true" />
-          Tout enregistrer
+          {t('set.saveAll')}
         </button>
       </div>
 
       <form ref={formElRef} onSubmit={handleSaveImmediate} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* General & Couple Details */}
         <section className="lg:col-span-6 rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] p-5 sm:p-6 space-y-4">
-          <h2 className="font-serif-display text-lg font-bold">Identité & Date</h2>
+          <h2 className="font-serif-display text-lg font-bold">{t('set.identitySection')}</h2>
           <div>
-            <label className="block text-xs font-semibold text-stone-500 mb-1">Noms des mariés</label>
+            <label className="block text-xs font-semibold text-stone-500 mb-1">{t('set.coupleNames')}</label>
             <input
               type="text"
               maxLength={120}
@@ -325,7 +327,7 @@ export function Settings() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-500 mb-1">Date (JJ - MM - AAAA)</label>
+              <label className="block text-xs font-semibold text-stone-500 mb-1">{t('set.dateLabel')}</label>
               <input
                 type="text"
                 maxLength={60}
@@ -335,7 +337,7 @@ export function Settings() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-500 mb-1">Jour</label>
+              <label className="block text-xs font-semibold text-stone-500 mb-1">{t('set.dayLabel')}</label>
               <input
                 type="text"
                 maxLength={40}
@@ -349,13 +351,13 @@ export function Settings() {
           {/* Couple photo upload (top) */}
           <div>
             <label className="block text-xs font-semibold text-stone-500 mb-2">
-              Photo principale du couple (haut de l&apos;invitation · par défaut modèle inclus)
+              {t('set.topPhotoLabel')}
             </label>
             <div className="rounded-xl border-2 border-dashed border-stone-200 dark:border-stone-700 p-4 flex flex-col sm:flex-row items-center gap-4">
               {form.photoUrl ? (
                 <img
                   src={form.photoUrl}
-                  alt="Couple"
+                  alt={form.coupleNames}
                   className="h-20 w-20 rounded-xl object-cover border border-[#c9a227]"
                 />
               ) : (
@@ -364,9 +366,9 @@ export function Settings() {
                 </div>
               )}
               <div className="flex flex-wrap gap-2">
-                <label className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-stone-900 dark:bg-[#c9a227] text-white dark:text-stone-950 px-3.5 py-2 text-xs font-semibold cursor-pointer">
+                <label className="btn-primary !min-h-[38px] !px-3.5 !text-xs">
                   <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
-                  {uploadingPhoto === 'photoUrl' ? 'Téléversement...' : 'Choisir une photo'}
+                  {uploadingPhoto === 'photoUrl' ? t('set.uploading') : t('set.choosePhoto')}
                   <input
                     type="file"
                     accept="image/*"
@@ -383,9 +385,9 @@ export function Settings() {
                     type="button"
                     disabled={uploadingPhoto !== null}
                     onClick={() => handlePhotoRemove('photoUrl')}
-                    className="min-h-[38px] rounded-xl border border-stone-200 dark:border-stone-700 px-3 text-xs font-semibold text-red-600 cursor-pointer disabled:opacity-50"
+                    className="btn-danger-outline !min-h-[38px] !px-3 !text-xs"
                   >
-                    Retirer
+                    {t('set.remove')}
                   </button>
                 )}
               </div>
@@ -395,13 +397,13 @@ export function Settings() {
           {/* Secondary footer portrait upload */}
           <div>
             <label className="block text-xs font-semibold text-stone-500 mb-2">
-              Photo secondaire du couple (dôme bordeaux bas d&apos;invitation · optionnel)
+              {t('set.bottomPhotoLabel')}
             </label>
             <div className="rounded-xl border-2 border-dashed border-stone-200 dark:border-stone-700 p-4 flex flex-col sm:flex-row items-center gap-4">
               {form.venuePhotoUrl ? (
                 <img
                   src={form.venuePhotoUrl}
-                  alt="Couple pied d'invitation"
+                  alt={form.coupleNames}
                   className="h-20 w-20 rounded-xl object-cover border border-[#c9a227]"
                 />
               ) : (
@@ -410,9 +412,9 @@ export function Settings() {
                 </div>
               )}
               <div className="flex flex-wrap gap-2">
-                <label className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-800 dark:text-stone-100 px-3.5 py-2 text-xs font-semibold cursor-pointer hover:border-[#c9a227]">
+                <label className="btn-secondary !min-h-[38px] !px-3.5 !text-xs">
                   <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
-                  {uploadingPhoto === 'venuePhotoUrl' ? 'Téléversement...' : 'Choisir photo pied'}
+                  {uploadingPhoto === 'venuePhotoUrl' ? t('set.uploading') : t('set.chooseBottomPhoto')}
                   <input
                     type="file"
                     accept="image/*"
@@ -429,9 +431,9 @@ export function Settings() {
                     type="button"
                     disabled={uploadingPhoto !== null}
                     onClick={() => handlePhotoRemove('venuePhotoUrl')}
-                    className="min-h-[38px] rounded-xl border border-stone-200 dark:border-stone-700 px-3 text-xs font-semibold text-red-600 cursor-pointer disabled:opacity-50"
+                    className="btn-danger-outline !min-h-[38px] !px-3 !text-xs"
                   >
-                    Retirer
+                    {t('set.remove')}
                   </button>
                 )}
               </div>
@@ -441,11 +443,11 @@ export function Settings() {
 
         {/* Venues & Google Maps Autocomplete */}
         <section className="lg:col-span-6 rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] p-5 sm:p-6 space-y-4">
-          <h2 className="font-serif-display text-lg font-bold">Lieux & Horaires (Google Maps)</h2>
+          <h2 className="font-serif-display text-lg font-bold">{t('set.venuesSection')}</h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-500 mb-1">Heure cérémonie</label>
+              <label className="block text-xs font-semibold text-stone-500 mb-1">{t('set.ceremonyTime')}</label>
               <input
                 type="text"
                 maxLength={40}
@@ -455,7 +457,7 @@ export function Settings() {
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-stone-500 mb-1">Lieu cérémonie</label>
+              <label className="block text-xs font-semibold text-stone-500 mb-1">{t('set.ceremonyPlace')}</label>
               <input
                 type="text"
                 maxLength={160}
@@ -468,11 +470,11 @@ export function Settings() {
 
           <div>
             <label className="block text-xs font-semibold text-stone-500 mb-1">
-              Adresse cérémonie (recherche Google Places)
+              {t('set.ceremonyAddress')}
             </label>
             <PlaceAutocompleteInput
               value={form.ceremonyAddress || ''}
-              placeholder="Rechercher l'église / lieu de cérémonie..."
+              placeholder={t('set.ceremonySearch')}
               onInputChange={(val) => patchFields({ ceremonyAddress: val })}
               onSelectPlace={(p) => {
                 applyImmediateFields({
@@ -481,15 +483,15 @@ export function Settings() {
                   ceremonyLat: p.lat,
                   ceremonyLng: p.lng,
                 })
-                  .then(() => showToast('Lieu de cérémonie localisé sur la carte', 'success'))
-                  .catch(() => showToast('Erreur de synchronisation du lieu', 'error'));
+                  .then(() => showToast(t('set.ceremonyPinned'), 'success'))
+                  .catch(() => showToast(t('set.pinError'), 'error'));
               }}
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-stone-100 dark:border-stone-800">
             <div>
-              <label className="block text-xs font-semibold text-stone-500 mb-1">Heure réception</label>
+              <label className="block text-xs font-semibold text-stone-500 mb-1">{t('set.partyTime')}</label>
               <input
                 type="text"
                 maxLength={40}
@@ -499,7 +501,7 @@ export function Settings() {
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-stone-500 mb-1">Salle de réception</label>
+              <label className="block text-xs font-semibold text-stone-500 mb-1">{t('set.partyPlace')}</label>
               <input
                 type="text"
                 maxLength={160}
@@ -515,11 +517,11 @@ export function Settings() {
 
           <div>
             <label className="block text-xs font-semibold text-stone-500 mb-1">
-              Adresse réception (recherche Google Places)
+              {t('set.partyAddress')}
             </label>
             <PlaceAutocompleteInput
               value={form.partyAddress || form.address || ''}
-              placeholder="Rechercher la salle de réception..."
+              placeholder={t('set.partySearch')}
               onInputChange={(val) => {
                 patchFields({ address: val, partyAddress: val });
               }}
@@ -533,8 +535,8 @@ export function Settings() {
                   venueLng: p.lng,
                   venuePlaceId: p.placeId,
                 })
-                  .then(() => showToast('Salle de réception localisée sur la carte', 'success'))
-                  .catch(() => showToast('Erreur de synchronisation du lieu', 'error'));
+                  .then(() => showToast(t('set.partyPinned'), 'success'))
+                  .catch(() => showToast(t('set.pinError'), 'error'));
               }}
             />
           </div>
@@ -542,9 +544,9 @@ export function Settings() {
 
         {/* Invitation Copy & Audio */}
         <section className="lg:col-span-6 rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] p-5 sm:p-6 space-y-4">
-          <h2 className="font-serif-display text-lg font-bold">Texte de l&apos;invitation & Audio</h2>
+          <h2 className="font-serif-display text-lg font-bold">{t('set.copySection')}</h2>
           <div>
-            <label className="block text-xs font-semibold text-stone-500 mb-1">Paragraphe d&apos;accueil</label>
+            <label className="block text-xs font-semibold text-stone-500 mb-1">{t('set.inviteText1')}</label>
             <textarea
               rows={3}
               maxLength={1000}
@@ -554,7 +556,7 @@ export function Settings() {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-stone-500 mb-1">Second paragraphe</label>
+            <label className="block text-xs font-semibold text-stone-500 mb-1">{t('set.inviteText2')}</label>
             <textarea
               rows={2}
               maxLength={1000}
@@ -564,7 +566,7 @@ export function Settings() {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-stone-500 mb-1">Pied de page</label>
+            <label className="block text-xs font-semibold text-stone-500 mb-1">{t('set.footerText')}</label>
             <input
               type="text"
               maxLength={400}
@@ -573,18 +575,26 @@ export function Settings() {
               className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
             />
           </div>
-          <label className="flex items-center gap-3 cursor-pointer pt-1">
-            <input
-              type="checkbox"
-              checked={form.entranceSound !== false}
-              onChange={(e) => {
-                const checked = e.target.checked;
-                patchFields({ entranceSound: checked, notifySound: checked });
-              }}
-              className="h-4 w-4 accent-[#c9a227]"
-            />
-            <span className="text-sm font-medium">Activer le bip sonore au contrôle d&apos;entrée QR</span>
-          </label>
+          <div className="space-y-2.5 pt-1">
+            <label className="flex items-center gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.notifySound !== false}
+                onChange={(e) => patchFields({ notifySound: e.target.checked })}
+                className="h-4 w-4 accent-[#c9a227] shrink-0"
+              />
+              <span className="text-sm font-medium">{t('set.soundRsvpLabel')}</span>
+            </label>
+            <label className="flex items-center gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.entranceSound !== false}
+                onChange={(e) => patchFields({ entranceSound: e.target.checked })}
+                className="h-4 w-4 accent-[#c9a227] shrink-0"
+              />
+              <span className="text-sm font-medium">{t('set.soundEntranceLabel')}</span>
+            </label>
+          </div>
         </section>
 
         {/* Collaborators & Data Backup */}
@@ -592,21 +602,21 @@ export function Settings() {
           <div className="space-y-3">
             <h2 className="font-serif-display text-lg font-bold flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-[#c9a227]" aria-hidden="true" />
-              Collaborateurs autorisés (Multi-appareils)
+              {t('set.collabSection')}
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <input
                 type="text"
                 value={collabUid}
                 onChange={(e) => setCollabUid(e.target.value)}
-                placeholder="UID Firebase"
+                placeholder={t('set.uidPlaceholder')}
                 className="min-h-[40px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-xs font-mono-code"
               />
               <input
                 type="email"
                 value={collabEmail}
                 onChange={(e) => setCollabEmail(e.target.value)}
-                placeholder="Email"
+                placeholder={t('set.emailPlaceholder')}
                 className="min-h-[40px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-xs"
               />
               <div className="flex gap-1.5">
@@ -614,24 +624,24 @@ export function Settings() {
                   type="text"
                   value={collabName}
                   onChange={(e) => setCollabName(e.target.value)}
-                  placeholder="Nom"
+                  placeholder={t('set.namePlaceholder')}
                   className="flex-1 min-w-0 min-h-[40px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-xs"
                 />
                 <button
                   type="button"
                   onClick={async () => {
                     if (!collabUid.trim() || !collabEmail.trim()) {
-                      showToast('UID et Email requis', 'error');
+                      showToast(t('set.collabReq'), 'error');
                       return;
                     }
                     await addCollaboratorAdmin(collabUid, collabEmail, collabName);
                     setCollabUid('');
                     setCollabEmail('');
                     setCollabName('');
-                    showToast('Collaborateur autorisé', 'success');
+                    showToast(t('set.collabAdded'), 'success');
                   }}
-                  aria-label="Ajouter ce collaborateur"
-                  className="min-h-[40px] px-3 rounded-xl bg-stone-900 dark:bg-[#c9a227] text-white dark:text-stone-950 text-xs font-bold cursor-pointer"
+                  aria-label={t('set.collabAdded')}
+                  className="btn-primary !min-h-[40px] !px-3"
                 >
                   <UserPlus className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -652,10 +662,10 @@ export function Settings() {
                       type="button"
                       onClick={async () => {
                         await removeCollaboratorAdmin(a.uid);
-                        showToast('Accès collaborateur retiré', 'info');
+                        showToast(t('set.collabRemoved'), 'info');
                       }}
-                      aria-label={`Retirer ${a.displayName}`}
-                      className="p-1.5 text-red-600 cursor-pointer"
+                      aria-label={`${t('set.remove')} ${a.displayName}`}
+                      className="btn-icon !p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -668,55 +678,60 @@ export function Settings() {
           <div className="border-t border-stone-100 dark:border-stone-800 pt-4 space-y-2.5">
             <h3 className="text-sm font-bold flex items-center gap-2">
               <Globe className="h-4 w-4 text-[#c9a227]" aria-hidden="true" />
-              Hébergement &amp; Expiration RSVP (J-2)
+              {t('set.hostingTitle')}
             </h3>
             <div className="rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900/60 p-3.5 text-xs space-y-1.5 text-stone-600 dark:text-stone-300">
               <div>
-                Lien public configuré :{' '}
+                {t('set.publicUrlLabel')}{' '}
                 <span className="font-mono-code font-bold text-stone-900 dark:text-stone-100">
                   {PUBLIC_HOSTING_URL}
                 </span>
               </div>
               <div>
-                Clôture automatique des liens RSVP : <strong>{formatRsvpDeadline(form.eventDate)}</strong> (2 jours
-                avant le mariage).
+                {t('set.entranceUrlLabel')}{' '}
+                <span className="font-mono-code font-bold text-stone-900 dark:text-stone-100 break-all">
+                  {`${PUBLIC_HOSTING_URL}${PUBLIC_ENTRANCE_PATH}?key=${encodeURIComponent((form.entranceAccessCode || 'JA2026').toUpperCase())}`}
+                </span>
+              </div>
+              <div>
+                {t('set.rsvpCloseLabel')} <strong>{formatRsvpDeadline(form.eventDate, lang)}</strong>{' '}
+                {t('set.twoDaysBefore')}
               </div>
               <div className="text-[11px] text-stone-500">
-                Déploiement CLI : <code className="font-mono-code">npm run build &amp;&amp; firebase deploy --only hosting</code>
+                {t('set.deployCli')} <code className="font-mono-code">npm run build &amp;&amp; firebase deploy --only hosting</code>
               </div>
             </div>
           </div>
 
           <div className="border-t border-stone-100 dark:border-stone-800 pt-4 space-y-3">
-            <h3 className="text-sm font-bold">Sauvegarde & Réinitialisation</h3>
+            <h3 className="text-sm font-bold">{t('set.backupTitle')}</h3>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={handleExportBackup}
-                className="min-h-[40px] inline-flex items-center gap-2 rounded-xl border border-stone-200 dark:border-stone-700 px-3.5 text-xs font-semibold hover:border-[#c9a227] cursor-pointer"
+                className="btn-secondary !min-h-[40px] !text-xs"
               >
                 <Download className="h-4 w-4" aria-hidden="true" />
-                Exporter JSON complet
+                {t('set.exportJson')}
               </button>
               <button
                 type="button"
                 onClick={async () => {
                   const ok = await confirmAction({
-                    title: 'Réinitialiser toutes les données ?',
-                    message:
-                      'Voulez-vous vraiment réinitialiser les paramètres et données de l’espace sur le cloud ? Cette action est irréversible.',
-                    confirmLabel: 'Oui, réinitialiser',
+                    title: t('set.resetTitle'),
+                    message: t('set.resetMsg'),
+                    confirmLabel: t('set.resetConfirm'),
                     danger: true,
                   });
                   if (ok) {
                     await resetWorkspaceData();
-                    showToast('Espace réinitialisé', 'info');
+                    showToast(t('set.resetDone'), 'info');
                   }
                 }}
-                className="min-h-[40px] inline-flex items-center gap-2 rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 px-3.5 text-xs font-semibold cursor-pointer"
+                className="btn-danger-outline !min-h-[40px] !text-xs"
               >
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                Réinitialiser
+                {t('set.resetBtn')}
               </button>
             </div>
           </div>
