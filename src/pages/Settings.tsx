@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Download, Globe, ImagePlus, RotateCcw, Save, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useWedding } from '../context/WeddingContext';
 import { useLanguage } from '../context/LanguageContext';
 import { PlaceAutocompleteInput } from '../components/VenueMap';
@@ -290,13 +291,18 @@ export function Settings() {
   };
 
   return (
-    <div className="space-y-6">
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.22 }}
+      className="space-y-6"
+    >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="font-serif-display text-2xl sm:text-3xl font-bold text-stone-900 dark:text-stone-100">
+          <h1 className="font-luxury-title text-2xl sm:text-3xl font-bold text-[#171515] dark:text-[#F4EDE5]">
             {t('set.title')}
           </h1>
-          <p className="text-sm text-stone-600 dark:text-stone-400">
+          <p className="text-sm text-[#6D5145] dark:text-[#D9B8A7]/80">
             {t('set.subtitle')}
           </p>
         </div>
@@ -313,55 +319,63 @@ export function Settings() {
 
       <form ref={formElRef} onSubmit={handleSaveImmediate} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* General & Couple Details */}
-        <section className="lg:col-span-6 rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] p-5 sm:p-6 space-y-4">
-          <h2 className="font-serif-display text-lg font-bold">{t('set.identitySection')}</h2>
+        <section className="lg:col-span-6 acm-card p-5 sm:p-6 space-y-4">
+          <h2 className="font-luxury-title text-lg font-bold text-[#171515] dark:text-[#F4EDE5]">
+            {t('set.identitySection')}
+          </h2>
           <div>
-            <label className="block text-xs font-semibold text-stone-500 mb-1">{t('set.coupleNames')}</label>
+            <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">
+              {t('set.coupleNames')}
+            </label>
             <input
               type="text"
               maxLength={120}
               value={form.coupleNames}
               onChange={(e) => patchFields({ coupleNames: e.target.value })}
-              className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+              className="acm-input"
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-500 mb-1">{t('set.dateLabel')}</label>
+              <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">
+                {t('set.dateLabel')}
+              </label>
               <input
                 type="text"
                 maxLength={60}
                 value={form.eventDate}
                 onChange={(e) => patchFields({ eventDate: e.target.value })}
-                className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                className="acm-input"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-500 mb-1">{t('set.dayLabel')}</label>
+              <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">
+                {t('set.dayLabel')}
+              </label>
               <input
                 type="text"
                 maxLength={40}
                 value={form.eventDay || ''}
                 onChange={(e) => patchFields({ eventDay: e.target.value })}
-                className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                className="acm-input"
               />
             </div>
           </div>
 
           {/* Couple photo upload (top) */}
           <div>
-            <label className="block text-xs font-semibold text-stone-500 mb-2">
+            <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-2">
               {t('set.topPhotoLabel')}
             </label>
-            <div className="rounded-xl border-2 border-dashed border-stone-200 dark:border-stone-700 p-4 flex flex-col sm:flex-row items-center gap-4">
+            <div className="rounded-xl border-2 border-dashed border-[#D9B8A7]/80 dark:border-[#6D5145]/75 bg-[#F4EDE5]/35 dark:bg-[#171515]/50 p-4 flex flex-col sm:flex-row items-center gap-4">
               {form.photoUrl ? (
                 <img
                   src={form.photoUrl}
                   alt={form.coupleNames}
-                  className="h-20 w-20 rounded-xl object-cover border border-[#c9a227]"
+                  className="h-20 w-20 rounded-full object-cover border-2 border-[#B88952] shadow-sm shrink-0"
                 />
               ) : (
-                <div className="h-20 w-20 rounded-xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center text-stone-400">
+                <div className="h-20 w-20 rounded-full bg-[#F4EDE5] dark:bg-[#29211F] border border-[#D9B8A7]/60 dark:border-[#6D5145]/60 flex items-center justify-center text-[#B88952] shrink-0">
                   <ImagePlus className="h-6 w-6" aria-hidden="true" />
                 </div>
               )}
@@ -396,18 +410,18 @@ export function Settings() {
 
           {/* Secondary footer portrait upload */}
           <div>
-            <label className="block text-xs font-semibold text-stone-500 mb-2">
+            <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-2">
               {t('set.bottomPhotoLabel')}
             </label>
-            <div className="rounded-xl border-2 border-dashed border-stone-200 dark:border-stone-700 p-4 flex flex-col sm:flex-row items-center gap-4">
+            <div className="rounded-xl border-2 border-dashed border-[#D9B8A7]/80 dark:border-[#6D5145]/75 bg-[#F4EDE5]/35 dark:bg-[#171515]/50 p-4 flex flex-col sm:flex-row items-center gap-4">
               {form.venuePhotoUrl ? (
                 <img
                   src={form.venuePhotoUrl}
                   alt={form.coupleNames}
-                  className="h-20 w-20 rounded-xl object-cover border border-[#c9a227]"
+                  className="h-20 w-20 rounded-full object-cover border-2 border-[#B88952] shadow-sm shrink-0"
                 />
               ) : (
-                <div className="h-20 w-20 rounded-xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center text-stone-400">
+                <div className="h-20 w-20 rounded-full bg-[#F4EDE5] dark:bg-[#29211F] border border-[#D9B8A7]/60 dark:border-[#6D5145]/60 flex items-center justify-center text-[#B88952] shrink-0">
                   <ImagePlus className="h-6 w-6" aria-hidden="true" />
                 </div>
               )}
@@ -442,34 +456,36 @@ export function Settings() {
         </section>
 
         {/* Venues & Google Maps Autocomplete */}
-        <section className="lg:col-span-6 rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] p-5 sm:p-6 space-y-4">
-          <h2 className="font-serif-display text-lg font-bold">{t('set.venuesSection')}</h2>
+        <section className="lg:col-span-6 acm-card p-5 sm:p-6 space-y-4">
+          <h2 className="font-luxury-title text-lg font-bold text-[#171515] dark:text-[#F4EDE5]">
+            {t('set.venuesSection')}
+          </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-500 mb-1">{t('set.ceremonyTime')}</label>
+              <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">{t('set.ceremonyTime')}</label>
               <input
                 type="text"
                 maxLength={40}
                 value={form.ceremonyTime || ''}
                 onChange={(e) => patchFields({ ceremonyTime: e.target.value })}
-                className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                className="acm-input"
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-stone-500 mb-1">{t('set.ceremonyPlace')}</label>
+              <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">{t('set.ceremonyPlace')}</label>
               <input
                 type="text"
                 maxLength={160}
                 value={form.ceremonyPlace || ''}
                 onChange={(e) => patchFields({ ceremonyPlace: e.target.value })}
-                className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                className="acm-input"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-stone-500 mb-1">
+            <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">
               {t('set.ceremonyAddress')}
             </label>
             <PlaceAutocompleteInput
@@ -489,19 +505,19 @@ export function Settings() {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-stone-100 dark:border-stone-800">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-[#D9B8A7]/40 dark:border-[#6D5145]/40">
             <div>
-              <label className="block text-xs font-semibold text-stone-500 mb-1">{t('set.partyTime')}</label>
+              <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">{t('set.partyTime')}</label>
               <input
                 type="text"
                 maxLength={40}
                 value={form.partyTime || ''}
                 onChange={(e) => patchFields({ partyTime: e.target.value })}
-                className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                className="acm-input"
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-stone-500 mb-1">{t('set.partyPlace')}</label>
+              <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">{t('set.partyPlace')}</label>
               <input
                 type="text"
                 maxLength={160}
@@ -510,13 +526,13 @@ export function Settings() {
                   const v = e.target.value;
                   patchFields({ venue: v, partyPlace: v });
                 }}
-                className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                className="acm-input"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-stone-500 mb-1">
+            <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">
               {t('set.partyAddress')}
             </label>
             <PlaceAutocompleteInput
@@ -543,36 +559,38 @@ export function Settings() {
         </section>
 
         {/* Invitation Copy & Audio */}
-        <section className="lg:col-span-6 rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] p-5 sm:p-6 space-y-4">
-          <h2 className="font-serif-display text-lg font-bold">{t('set.copySection')}</h2>
+        <section className="lg:col-span-6 acm-card p-5 sm:p-6 space-y-4">
+          <h2 className="font-luxury-title text-lg font-bold text-[#171515] dark:text-[#F4EDE5]">
+            {t('set.copySection')}
+          </h2>
           <div>
-            <label className="block text-xs font-semibold text-stone-500 mb-1">{t('set.inviteText1')}</label>
+            <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">{t('set.inviteText1')}</label>
             <textarea
               rows={3}
               maxLength={1000}
               value={form.inviteText1 || ''}
               onChange={(e) => patchFields({ inviteText1: e.target.value })}
-              className="w-full rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 p-3 text-sm"
+              className="acm-input !min-h-[84px] py-2.5"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-stone-500 mb-1">{t('set.inviteText2')}</label>
+            <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">{t('set.inviteText2')}</label>
             <textarea
               rows={2}
               maxLength={1000}
               value={form.inviteText2 || ''}
               onChange={(e) => patchFields({ inviteText2: e.target.value })}
-              className="w-full rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 p-3 text-sm"
+              className="acm-input !min-h-[68px] py-2.5"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-stone-500 mb-1">{t('set.footerText')}</label>
+            <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">{t('set.footerText')}</label>
             <input
               type="text"
               maxLength={400}
               value={form.footerText || ''}
               onChange={(e) => patchFields({ footerText: e.target.value })}
-              className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+              className="acm-input"
             />
           </div>
           <div className="space-y-2.5 pt-1">
@@ -581,27 +599,27 @@ export function Settings() {
                 type="checkbox"
                 checked={form.notifySound !== false}
                 onChange={(e) => patchFields({ notifySound: e.target.checked })}
-                className="h-4 w-4 accent-[#c9a227] shrink-0"
+                className="h-4 w-4 accent-[#B88952] shrink-0"
               />
-              <span className="text-sm font-medium">{t('set.soundRsvpLabel')}</span>
+              <span className="text-sm font-medium text-[#171515] dark:text-[#F4EDE5]">{t('set.soundRsvpLabel')}</span>
             </label>
             <label className="flex items-center gap-3 cursor-pointer">
               <input
                 type="checkbox"
                 checked={form.entranceSound !== false}
                 onChange={(e) => patchFields({ entranceSound: e.target.checked })}
-                className="h-4 w-4 accent-[#c9a227] shrink-0"
+                className="h-4 w-4 accent-[#B88952] shrink-0"
               />
-              <span className="text-sm font-medium">{t('set.soundEntranceLabel')}</span>
+              <span className="text-sm font-medium text-[#171515] dark:text-[#F4EDE5]">{t('set.soundEntranceLabel')}</span>
             </label>
           </div>
         </section>
 
         {/* Collaborators & Data Backup */}
-        <section className="lg:col-span-6 rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] p-5 sm:p-6 space-y-5">
+        <section className="lg:col-span-6 acm-card p-5 sm:p-6 space-y-5">
           <div className="space-y-3">
-            <h2 className="font-serif-display text-lg font-bold flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-[#c9a227]" aria-hidden="true" />
+            <h2 className="font-luxury-title text-lg font-bold flex items-center gap-2 text-[#171515] dark:text-[#F4EDE5]">
+              <ShieldCheck className="h-5 w-5 text-[#B88952]" aria-hidden="true" />
               {t('set.collabSection')}
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -610,14 +628,14 @@ export function Settings() {
                 value={collabUid}
                 onChange={(e) => setCollabUid(e.target.value)}
                 placeholder={t('set.uidPlaceholder')}
-                className="min-h-[40px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-xs font-mono-code"
+                className="acm-input !min-h-[40px] !px-3 text-xs font-mono-code"
               />
               <input
                 type="email"
                 value={collabEmail}
                 onChange={(e) => setCollabEmail(e.target.value)}
                 placeholder={t('set.emailPlaceholder')}
-                className="min-h-[40px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-xs"
+                className="acm-input !min-h-[40px] !px-3 text-xs"
               />
               <div className="flex gap-1.5">
                 <input
@@ -625,7 +643,7 @@ export function Settings() {
                   value={collabName}
                   onChange={(e) => setCollabName(e.target.value)}
                   placeholder={t('set.namePlaceholder')}
-                  className="flex-1 min-w-0 min-h-[40px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-xs"
+                  className="acm-input flex-1 min-w-0 !min-h-[40px] !px-3 text-xs"
                 />
                 <button
                   type="button"
@@ -649,12 +667,12 @@ export function Settings() {
             </div>
 
             {admins.length > 0 && (
-              <div className="divide-y divide-stone-100 dark:divide-stone-800 border border-stone-100 dark:border-stone-800 rounded-xl px-3">
+              <div className="divide-y divide-[#D9B8A7]/35 dark:divide-[#6D5145]/35 border border-[#D9B8A7]/50 dark:border-[#6D5145]/50 rounded-xl px-3">
                 {admins.map((a) => (
                   <div key={a.uid} className="py-2 flex items-center justify-between gap-2 text-xs">
                     <div className="min-w-0">
-                      <div className="font-semibold truncate">{a.displayName}</div>
-                      <div className="text-stone-500 truncate">
+                      <div className="font-semibold text-[#171515] dark:text-[#F4EDE5] truncate">{a.displayName}</div>
+                      <div className="text-[#6D5145] dark:text-[#D9B8A7]/75 truncate">
                         {a.email} · {a.uid}
                       </div>
                     </div>
@@ -675,36 +693,37 @@ export function Settings() {
             )}
           </div>
 
-          <div className="border-t border-stone-100 dark:border-stone-800 pt-4 space-y-2.5">
-            <h3 className="text-sm font-bold flex items-center gap-2">
-              <Globe className="h-4 w-4 text-[#c9a227]" aria-hidden="true" />
+          <div className="border-t border-[#D9B8A7]/40 dark:border-[#6D5145]/40 pt-4 space-y-2.5">
+            <h3 className="font-luxury-title text-sm font-bold flex items-center gap-2 text-[#171515] dark:text-[#F4EDE5]">
+              <Globe className="h-4 w-4 text-[#B88952]" aria-hidden="true" />
               {t('set.hostingTitle')}
             </h3>
-            <div className="rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900/60 p-3.5 text-xs space-y-1.5 text-stone-600 dark:text-stone-300">
+            <div className="rounded-xl border border-[#B88952]/35 bg-gradient-to-br from-[#FAF3E8] to-[#F3E5D3] dark:from-[#2B221D] dark:to-[#1C1614] p-3.5 text-xs space-y-1.5 text-[#6D5145] dark:text-[#D9B8A7]">
               <div>
                 {t('set.publicUrlLabel')}{' '}
-                <span className="font-mono-code font-bold text-stone-900 dark:text-stone-100">
+                <span className="font-mono-code font-bold text-[#171515] dark:text-[#F4EDE5]">
                   {PUBLIC_HOSTING_URL}
                 </span>
               </div>
               <div>
                 {t('set.entranceUrlLabel')}{' '}
-                <span className="font-mono-code font-bold text-stone-900 dark:text-stone-100 break-all">
+                <span className="font-mono-code font-bold text-[#171515] dark:text-[#F4EDE5] break-all">
                   {`${PUBLIC_HOSTING_URL}${PUBLIC_ENTRANCE_PATH}?key=${encodeURIComponent((form.entranceAccessCode || 'JA2026').toUpperCase())}`}
                 </span>
               </div>
               <div>
-                {t('set.rsvpCloseLabel')} <strong>{formatRsvpDeadline(form.eventDate, lang)}</strong>{' '}
+                {t('set.rsvpCloseLabel')}{' '}
+                <strong className="text-[#171515] dark:text-[#F4EDE5]">{formatRsvpDeadline(form.eventDate, lang)}</strong>{' '}
                 {t('set.twoDaysBefore')}
               </div>
-              <div className="text-[11px] text-stone-500">
+              <div className="text-[11px] opacity-80">
                 {t('set.deployCli')} <code className="font-mono-code">npm run build &amp;&amp; firebase deploy --only hosting</code>
               </div>
             </div>
           </div>
 
-          <div className="border-t border-stone-100 dark:border-stone-800 pt-4 space-y-3">
-            <h3 className="text-sm font-bold">{t('set.backupTitle')}</h3>
+          <div className="border-t border-[#D9B8A7]/40 dark:border-[#6D5145]/40 pt-4 space-y-3">
+            <h3 className="font-luxury-title text-sm font-bold text-[#171515] dark:text-[#F4EDE5]">{t('set.backupTitle')}</h3>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -737,6 +756,6 @@ export function Settings() {
           </div>
         </section>
       </form>
-    </div>
+    </motion.div>
   );
 }

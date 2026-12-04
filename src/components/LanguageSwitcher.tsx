@@ -10,8 +10,8 @@ export function LanguageSwitcher({ variant = 'default' }: LanguageSwitcherProps)
 
   const shellClass =
     variant === 'dark'
-      ? 'border-stone-700/90 bg-stone-900/90 text-stone-300'
-      : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 shadow-2xs';
+      ? 'border-[#6D5145]/80 bg-gradient-to-b from-[#29211F] to-[#171515] text-[#D9B8A7] shadow-xs'
+      : 'border-[#D9B8A7]/80 dark:border-[#6D5145]/75 bg-gradient-to-b from-white to-[#F4EDE5] dark:from-[#29211F] dark:to-[#1C1716] text-[#171515] dark:text-[#F4EDE5] shadow-2xs';
 
   return (
     <div
@@ -19,7 +19,7 @@ export function LanguageSwitcher({ variant = 'default' }: LanguageSwitcherProps)
       aria-label="Language / Langue"
       className={`inline-flex items-center rounded-xl border p-0.5 select-none shrink-0 ${shellClass}`}
     >
-      <span className="pl-2 pr-1 text-[#c9a227]" aria-hidden="true">
+      <span className="pl-2 pr-1 text-[#B88952]" aria-hidden="true">
         <Globe className="h-3.5 w-3.5" />
       </span>
       <button
@@ -29,8 +29,8 @@ export function LanguageSwitcher({ variant = 'default' }: LanguageSwitcherProps)
         aria-label={t('common.switchToFr')}
         className={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-bold tracking-wider uppercase transition-all duration-150 cursor-pointer active:scale-[0.97] ${
           lang === 'fr'
-            ? 'bg-stone-900 text-white dark:bg-[#c9a227] dark:text-stone-950 shadow-xs'
-            : 'text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
+            ? 'acm-luxury-gradient text-[#F4EDE5] dark:acm-terracotta-gradient dark:text-[#171515] shadow-xs'
+            : 'text-[#6D5145] dark:text-[#D9B8A7]/70 hover:text-[#171515] dark:hover:text-[#F4EDE5]'
         }`}
       >
         FR
@@ -42,8 +42,8 @@ export function LanguageSwitcher({ variant = 'default' }: LanguageSwitcherProps)
         aria-label={t('common.switchToEn')}
         className={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-bold tracking-wider uppercase transition-all duration-150 cursor-pointer active:scale-[0.97] ${
           lang === 'en'
-            ? 'bg-stone-900 text-white dark:bg-[#c9a227] dark:text-stone-950 shadow-xs'
-            : 'text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
+            ? 'acm-luxury-gradient text-[#F4EDE5] dark:acm-terracotta-gradient dark:text-[#171515] shadow-xs'
+            : 'text-[#6D5145] dark:text-[#D9B8A7]/70 hover:text-[#171515] dark:hover:text-[#F4EDE5]'
         }`}
       >
         EN

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { FileDown, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, FileDown, FileSpreadsheet, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useWedding } from '../context/WeddingContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -80,14 +80,44 @@ export function Invoices() {
     setModalOpen(false);
   };
 
+  const renderStatusBadge = (invStatus: InvoiceStatus) => {
+    if (invStatus === 'Payée') {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          {translateInvoiceStatus(invStatus, lang)}
+        </span>
+      );
+    }
+    if (invStatus === 'En retard') {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          {translateInvoiceStatus(invStatus, lang)}
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+        <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        {translateInvoiceStatus(invStatus, lang)}
+      </span>
+    );
+  };
+
   return (
-    <div className="space-y-6">
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.22 }}
+      className="space-y-6"
+    >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="font-serif-display text-2xl sm:text-3xl font-bold text-stone-900 dark:text-stone-100">
+          <h1 className="font-luxury-title text-2xl sm:text-3xl font-bold text-[#171515] dark:text-[#F4EDE5]">
             {t('invPage.title')}
           </h1>
-          <p className="text-sm text-stone-600 dark:text-stone-400">
+          <p className="text-sm text-[#6D5145] dark:text-[#D9B8A7]/80">
             {t('invPage.subtitle')}
           </p>
         </div>
@@ -134,19 +164,30 @@ export function Invoices() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] p-5">
-          <div className="text-xs font-semibold text-stone-500">{t('invPage.totalBilled')}</div>
-          <div className="mt-2 text-2xl font-bold">{formatMoney(totals.sumTotal, lang)}</div>
+        <div className="acm-kpi-card p-5">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7]">
+            <span>{t('invPage.totalBilled')}</span>
+            <FileSpreadsheet className="h-4 w-4 text-[#B88952]" aria-hidden="true" />
+          </div>
+          <div className="mt-2 font-luxury-title text-2xl font-bold tabular-nums text-[#171515] dark:text-[#F4EDE5]">
+            {formatMoney(totals.sumTotal, lang)}
+          </div>
         </div>
-        <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] p-5">
-          <div className="text-xs font-semibold text-stone-500">{t('invPage.alreadyPaid')}</div>
-          <div className="mt-2 text-2xl font-bold text-emerald-700 dark:text-emerald-400">
+        <div className="acm-kpi-card p-5">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7]">
+            <span>{t('invPage.alreadyPaid')}</span>
+            <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+          </div>
+          <div className="mt-2 font-luxury-title text-2xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
             {formatMoney(totals.sumPaid, lang)}
           </div>
         </div>
-        <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] p-5">
-          <div className="text-xs font-semibold text-stone-500">{t('invPage.remaining')}</div>
-          <div className="mt-2 text-2xl font-bold text-amber-700 dark:text-amber-400">
+        <div className="acm-kpi-card p-5">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7]">
+            <span>{t('invPage.remaining')}</span>
+            <Clock className="h-4 w-4 text-[#C98267]" aria-hidden="true" />
+          </div>
+          <div className="mt-2 font-luxury-title text-2xl font-bold tabular-nums text-[#8F6534] dark:text-[#D9B8A7]">
             {formatMoney(totals.sumRemaining, lang)}
           </div>
         </div>
@@ -161,81 +202,129 @@ export function Invoices() {
         onCategoryChange={setSelectedCategory}
       />
 
-      <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] overflow-hidden">
+      {/* Desktop Table */}
+      <div className="hidden md:block acm-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900/60 text-[11px] uppercase tracking-wider text-stone-500">
+            <thead className="acm-table-head">
               <tr>
                 <th className="px-4 py-3.5 font-semibold">{t('invPage.colVendor')}</th>
-                <th className="px-4 py-3.5 font-semibold hidden sm:table-cell">{t('invPage.colDue')}</th>
+                <th className="px-4 py-3.5 font-semibold">{t('invPage.colDue')}</th>
                 <th className="px-4 py-3.5 font-semibold text-right">{t('invPage.colTotal')}</th>
                 <th className="px-4 py-3.5 font-semibold text-right">{t('invPage.colRemaining')}</th>
                 <th className="px-4 py-3.5 font-semibold">{t('common.status')}</th>
                 <th className="px-4 py-3.5 font-semibold text-right">{t('common.actions')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
-              {filtered.map((inv) => {
-                const badge =
-                  inv.status === 'Payée'
-                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                    : inv.status === 'En retard'
-                      ? 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300'
-                      : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300';
-                return (
-                  <tr key={inv.id} className="hover:bg-stone-50/60 dark:hover:bg-stone-800/30 transition">
-                    <td className="px-4 py-3.5">
-                      <div className="font-semibold">{inv.vendor}</div>
-                      {inv.category && <div className="text-xs text-stone-500">{inv.category}</div>}
-                    </td>
-                    <td className="px-4 py-3.5 hidden sm:table-cell text-stone-600 dark:text-stone-400">
-                      {inv.due || '—'}
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-mono-code">{formatMoney(inv.total, lang)}</td>
-                    <td className="px-4 py-3.5 text-right font-mono-code font-semibold">
-                      {formatMoney(inv.remaining, lang)}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <span className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${badge}`}>
-                        {translateInvoiceStatus(inv.status, lang)}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <div className="flex justify-end gap-1">
-                        <button
-                          type="button"
-                          onClick={() => openEdit(inv)}
-                          aria-label={`${t('common.edit')} ${inv.vendor}`}
-                          className="btn-icon text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"
-                        >
-                          <Pencil className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const ok = await confirmAction({
-                              title: t('invPage.deleteTitle', { vendor: inv.vendor }),
-                              message: t('invPage.deleteMsg'),
-                              danger: true,
-                            });
-                            if (ok) {
-                              await deleteInvoice(inv.id);
-                              showToast(t('invPage.deleted'), 'info');
-                            }
-                          }}
-                          aria-label={`${t('common.delete')} ${inv.vendor}`}
-                          className="btn-icon text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
-                        >
-                          <Trash2 className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
+            <tbody className="divide-y divide-[#D9B8A7]/35 dark:divide-[#6D5145]/35">
+              {filtered.map((inv) => (
+                <tr key={inv.id} className="hover:bg-[#F4EDE5]/55 dark:hover:bg-[#3B2C27]/35 transition-colors">
+                  <td className="px-4 py-3.5">
+                    <div className="font-semibold text-[#171515] dark:text-[#F4EDE5]">{inv.vendor}</div>
+                    {inv.category && <div className="text-xs text-[#6D5145] dark:text-[#D9B8A7]/75">{inv.category}</div>}
+                  </td>
+                  <td className="px-4 py-3.5 text-[#6D5145] dark:text-[#D9B8A7]/80">
+                    {inv.due || '—'}
+                  </td>
+                  <td className="px-4 py-3.5 text-right font-mono-code text-[#171515] dark:text-[#F4EDE5]">
+                    {formatMoney(inv.total, lang)}
+                  </td>
+                  <td className="px-4 py-3.5 text-right font-mono-code font-semibold text-[#8F6534] dark:text-[#D9B8A7]">
+                    {formatMoney(inv.remaining, lang)}
+                  </td>
+                  <td className="px-4 py-3.5 whitespace-nowrap">
+                    {renderStatusBadge(inv.status)}
+                  </td>
+                  <td className="px-4 py-3.5">
+                    <div className="flex justify-end gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEdit(inv)}
+                        aria-label={`${t('common.edit')} ${inv.vendor}`}
+                        className="btn-icon text-[#6D5145] dark:text-[#D9B8A7] hover:bg-[#D9B8A7]/20 dark:hover:bg-[#6D5145]/25"
+                      >
+                        <Pencil className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const ok = await confirmAction({
+                            title: t('invPage.deleteTitle', { vendor: inv.vendor }),
+                            message: t('invPage.deleteMsg'),
+                            danger: true,
+                          });
+                          if (ok) {
+                            await deleteInvoice(inv.id);
+                            showToast(t('invPage.deleted'), 'info');
+                          }
+                        }}
+                        aria-label={`${t('common.delete')} ${inv.vendor}`}
+                        className="btn-icon text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Mobile Cards */}
+      <div className="md:hidden space-y-3">
+        {filtered.map((inv) => (
+          <article key={inv.id} className="acm-card p-4 space-y-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="font-bold text-[#171515] dark:text-[#F4EDE5] truncate">{inv.vendor}</h2>
+                <p className="text-xs text-[#6D5145] dark:text-[#D9B8A7]/75">
+                  {inv.category || '—'} · {inv.due || '—'}
+                </p>
+              </div>
+              <div className="shrink-0">{renderStatusBadge(inv.status)}</div>
+            </div>
+            <div className="flex items-center justify-between text-xs pt-1 border-t border-[#D9B8A7]/35 dark:border-[#6D5145]/35">
+              <div className="space-y-0.5">
+                <div className="text-[#6D5145] dark:text-[#D9B8A7]/80">
+                  {t('invPage.colTotal')} : <span className="font-mono-code font-semibold text-[#171515] dark:text-[#F4EDE5]">{formatMoney(inv.total, lang)}</span>
+                </div>
+                <div className="text-[#6D5145] dark:text-[#D9B8A7]/80">
+                  {t('invPage.colRemaining')} : <span className="font-mono-code font-bold text-[#8F6534] dark:text-[#D9B8A7]">{formatMoney(inv.remaining, lang)}</span>
+                </div>
+              </div>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => openEdit(inv)}
+                  aria-label={`${t('common.edit')} ${inv.vendor}`}
+                  className="btn-icon min-h-[44px] min-w-[44px] text-[#6D5145] dark:text-[#D9B8A7] hover:bg-[#D9B8A7]/20"
+                >
+                  <Pencil className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const ok = await confirmAction({
+                      title: t('invPage.deleteTitle', { vendor: inv.vendor }),
+                      message: t('invPage.deleteMsg'),
+                      danger: true,
+                    });
+                    if (ok) {
+                      await deleteInvoice(inv.id);
+                      showToast(t('invPage.deleted'), 'info');
+                    }
+                  }}
+                  aria-label={`${t('common.delete')} ${inv.vendor}`}
+                  className="btn-icon min-h-[44px] min-w-[44px] text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          </article>
+        ))}
       </div>
 
       <AnimatePresence>
@@ -245,7 +334,7 @@ export function Invoices() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
-            className="fixed inset-0 z-[1300] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+            className="fixed inset-0 z-[1300] flex items-center justify-center bg-black/65 backdrop-blur-xs p-4"
             role="dialog"
             aria-modal="true"
           >
@@ -255,36 +344,38 @@ export function Invoices() {
               exit={{ opacity: 0, scale: 0.96, y: 10 }}
               transition={{ duration: 0.18, ease: 'easeOut' }}
               onSubmit={handleSave}
-              className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1b1916] border border-stone-200 dark:border-stone-800 p-6 shadow-2xl space-y-4"
+              className="acm-modal w-full max-w-md p-6 space-y-4"
             >
               <div className="flex items-center justify-between">
-                <h2 className="text-lg font-bold">{editing ? t('invPage.editTitle') : t('invPage.new')}</h2>
+                <h2 className="font-luxury-title text-lg font-bold text-[#171515] dark:text-[#F4EDE5]">
+                  {editing ? t('invPage.editTitle') : t('invPage.new')}
+                </h2>
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
                   aria-label={t('common.close')}
-                  className="btn-icon text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"
+                  className="btn-icon text-[#6D5145] dark:text-[#D9B8A7] hover:bg-[#D9B8A7]/20"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-stone-500 mb-1">{t('invPage.vendorReq')}</label>
+                <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">{t('invPage.vendorReq')}</label>
                 <input
                   type="text"
                   required
                   value={vendor}
                   onChange={(e) => setVendor(e.target.value)}
-                  className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                  className="acm-input"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-stone-500 mb-1">{t('common.category')}</label>
+                  <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">{t('common.category')}</label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                    className="acm-select"
                   >
                     <option value="">—</option>
                     {invCategories.map((c) => (
@@ -295,43 +386,43 @@ export function Invoices() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-stone-500 mb-1">{t('invPage.colDue')}</label>
+                  <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">{t('invPage.colDue')}</label>
                   <input
                     type="text"
                     value={due}
                     onChange={(e) => setDue(e.target.value)}
                     placeholder="28 nov. 2026"
-                    className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                    className="acm-input"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-stone-500 mb-1">{t('invPage.totalReq')}</label>
+                  <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">{t('invPage.totalReq')}</label>
                   <input
                     type="number"
                     min={0}
                     required
                     value={total}
                     onChange={(e) => setTotal(e.target.value)}
-                    className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                    className="acm-input"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-stone-500 mb-1">{t('invPage.remainingLabel')}</label>
+                  <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">{t('invPage.remainingLabel')}</label>
                   <input
                     type="number"
                     min={0}
                     value={remaining}
                     onChange={(e) => setRemaining(e.target.value)}
-                    className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                    className="acm-input"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-stone-500 mb-1">{t('common.status')}</label>
+                <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">{t('common.status')}</label>
                 <select
                   value={status}
                   onChange={(e) => setStatus(e.target.value as InvoiceStatus)}
-                  className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                  className="acm-select"
                 >
                   <option value="Acompte">{translateInvoiceStatus('Acompte', lang)}</option>
                   <option value="Payée">{translateInvoiceStatus('Payée', lang)}</option>
@@ -357,6 +448,6 @@ export function Invoices() {
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </motion.div>
   );
 }

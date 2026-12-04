@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  CheckCircle2,
   Clock,
   FileDown,
   Globe,
@@ -10,10 +11,12 @@ import {
   Pencil,
   Plus,
   QrCode,
+  Send,
   Sparkles,
   Trash2,
   Upload,
   X,
+  XCircle,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useWedding } from '../context/WeddingContext';
@@ -250,19 +253,169 @@ export function Guests() {
   const tableNames = useMemo(
     () =>
       tables
-        .filter((t) => !['dance', 'stage', 'bar', 'buffet', 'photobooth', 'lounge', 'plant'].includes(t.shape))
-        .map((t) => t.name),
+        .filter((tItem) => !['dance', 'stage', 'bar', 'buffet', 'photobooth', 'lounge', 'plant'].includes(tItem.shape))
+        .map((tItem) => tItem.name),
     [tables],
   );
 
+  const renderRsvpBadge = (rsvp: RsvpStatus) => {
+    if (rsvp === 'Oui') {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide">
+          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          {translateRsvpStatus(rsvp, lang)}
+        </span>
+      );
+    }
+    if (rsvp === 'Non') {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-lg bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide">
+          <XCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          {translateRsvpStatus(rsvp, lang)}
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 rounded-lg bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 px-2.5 py-1 text-xs font-semibold">
+        <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        {translateRsvpStatus(rsvp, lang)}
+      </span>
+    );
+  };
+
+  const renderSentBadge = (g: Guest) => {
+    const isSent = Boolean(g.linkSent || g.invitationSent);
+    if (isSent) {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-lg border border-[#B88952]/35 bg-[#B88952]/12 text-[#8F6534] dark:text-[#D9B8A7] px-2.5 py-1 text-xs font-semibold">
+          <Send className="h-3 w-3 shrink-0" aria-hidden="true" />
+          {t('guests.sentLabel')}
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 rounded-lg border border-[#D9B8A7]/60 dark:border-[#6D5145]/50 bg-[#F4EDE5]/70 dark:bg-[#29211F] text-[#6D5145] dark:text-[#D9B8A7]/75 px-2.5 py-1 text-xs font-medium">
+        <Clock className="h-3 w-3 shrink-0 opacity-75" aria-hidden="true" />
+        {t('guests.notSentLabel')}
+      </span>
+    );
+  };
+
+  const renderGuestActions = (g: Guest, touchFriendly = false) => {
+    const btnSize = touchFriendly ? '!min-h-[44px] !min-w-[44px]' : '';
+    return (
+      <div className="flex items-center justify-end gap-1">
+        <button
+          type="button"
+          onClick={() => setInvitePreviewGuest(g)}
+          title={
+            g.rsvp === 'Oui'
+              ? t('guests.inviteActivatedTitle')
+              : t('guests.inviteLockedTitle')
+          }
+          aria-label={`${g.name} — ${g.rsvp === 'Oui' ? t('guests.inviteActivatedTitle') : t('guests.inviteLockedTitle')}`}
+          className={`btn-icon ${btnSize} ${
+            g.rsvp === 'Oui'
+              ? 'text-[#B88952] dark:text-[#D9B8A7] hover:bg-[#B88952]/12'
+              : 'text-[#6D5145]/70 dark:text-[#D9B8A7]/50 hover:bg-[#D9B8A7]/20 dark:hover:bg-[#6D5145]/25'
+          }`}
+        >
+          {g.rsvp === 'Oui' ? (
+            <QrCode className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <Lock className="h-4 w-4" aria-hidden="true" />
+          )}
+        </button>
+        {(g.phone || '').replace(/\D/g, '').length >= 6 ? (
+          <a
+            href={buildWhatsAppRsvpUrl(g)}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => handleMarkWhatsAppRsvpSent(g)}
+            title={t('guests.whatsappTitle')}
+            aria-label={`${t('guests.whatsappTitle')} — ${g.name}`}
+            className={`btn-icon ${btnSize} text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30`}
+          >
+            <MessageCircle className="h-4 w-4" aria-hidden="true" />
+          </a>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              showToast(t('guests.phoneRequiredToast', { name: g.name }), 'error');
+              openEdit(g);
+            }}
+            title={t('guests.missingPhoneBadge')}
+            aria-label={`${t('guests.missingPhoneBadge')} — ${g.name}`}
+            className={`btn-icon ${btnSize} text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30`}
+          >
+            <MessageCircle className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
+        {g.locked && (
+          <button
+            type="button"
+            onClick={async () => {
+              await upsertGuest({
+                ...g,
+                rsvp: 'En attente',
+                locked: false,
+                invitationActive: false,
+                rsvpDate: '',
+                rsvpTime: '',
+              });
+              showToast(t('guests.unlockedToast', { name: g.name }), 'info');
+            }}
+            title={t('guests.unlockTooltip')}
+            aria-label={`${t('guests.unlockTooltip')} — ${g.name}`}
+            className={`btn-icon ${btnSize} text-[#B88952] hover:bg-[#B88952]/12`}
+          >
+            <LockOpen className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => openEdit(g)}
+          aria-label={`${t('common.edit')} ${g.name}`}
+          className={`btn-icon ${btnSize} text-[#6D5145] dark:text-[#D9B8A7] hover:bg-[#D9B8A7]/20 dark:hover:bg-[#6D5145]/25`}
+        >
+          <Pencil className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={async () => {
+            const ok = await confirmAction({
+              title: t('guests.deleteTitle', { name: g.name }),
+              message: t('guests.deleteMsg'),
+              danger: true,
+            });
+            if (ok) {
+              await deleteGuest(g);
+              showToast(t('guests.deletedToast', { name: g.name }), 'info');
+            }
+          }}
+          aria-label={`${t('common.delete')} ${g.name}`}
+          className={`btn-icon ${btnSize} text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30`}
+        >
+          <Trash2 className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
+    );
+  };
+
   return (
-    <div className="space-y-6">
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.22 }}
+      className="space-y-6"
+    >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="font-serif-display text-2xl sm:text-3xl font-bold text-stone-900 dark:text-stone-100">
+          <h1 className="font-luxury-title text-2xl sm:text-3xl font-bold text-[#171515] dark:text-[#F4EDE5]">
             {t('guests.title')}
           </h1>
-          <p className="text-sm text-stone-600 dark:text-stone-400">
+          <p className="text-sm text-[#6D5145] dark:text-[#D9B8A7]/80">
             {t('guests.subtitle', { count: guests.length })}
           </p>
         </div>
@@ -325,9 +478,9 @@ export function Guests() {
       </div>
 
       {/* Deadline & Guest-Only RSVP Rule Banner */}
-      <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2 text-stone-700 dark:text-stone-300">
-          <Clock className={`h-4 w-4 shrink-0 ${rsvpExpired ? 'text-red-600' : 'text-[#c9a227]'}`} aria-hidden="true" />
+      <div className="acm-card border-[#B88952]/35 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-2.5 text-[#171515] dark:text-[#F4EDE5]">
+          <Clock className={`h-4 w-4 shrink-0 ${rsvpExpired ? 'text-red-600' : 'text-[#B88952]'}`} aria-hidden="true" />
           <span>
             <strong>{t('guests.rulePrefix')}</strong>
             {t('guests.ruleMiddle')}
@@ -338,9 +491,9 @@ export function Guests() {
         <button
           type="button"
           onClick={() => setUsePublicHostingUrl((v) => !v)}
-          className="btn-secondary !min-h-[34px] !px-3 !py-1.5 !text-xs"
+          className="btn-secondary !min-h-[36px] !px-3 !py-1.5 !text-xs"
         >
-          <Globe className="h-3.5 w-3.5 text-[#c9a227]" aria-hidden="true" />
+          <Globe className="h-3.5 w-3.5 text-[#B88952]" aria-hidden="true" />
           {usePublicHostingUrl ? t('guests.domainPublic') : t('guests.domainPreview')}
         </button>
       </div>
@@ -359,10 +512,10 @@ export function Guests() {
                 key={st}
                 type="button"
                 onClick={() => setStatusFilter(st)}
-                className={`min-h-[40px] rounded-xl px-3 text-xs font-semibold border transition-all duration-150 active:scale-[0.98] cursor-pointer ${
+                className={`min-h-[40px] rounded-xl px-3.5 text-xs font-semibold border transition-all duration-150 active:scale-[0.98] cursor-pointer ${
                   statusFilter === st
-                    ? 'bg-stone-900 text-white border-stone-900 dark:bg-[#c9a227] dark:text-stone-950 shadow-xs'
-                    : 'bg-white dark:bg-[#1b1916] border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:border-[#c9a227]'
+                    ? 'acm-luxury-gradient text-[#F4EDE5] border-[#B88952]/70 shadow-sm'
+                    : 'bg-gradient-to-b from-white to-[#F4EDE5] dark:from-[#29211F] dark:to-[#1C1716] border-[#D9B8A7]/80 dark:border-[#6D5145]/75 text-[#6D5145] dark:text-[#D9B8A7] hover:border-[#B88952]'
                 }`}
               >
                 {st === 'ALL' ? t('guests.allStatuses') : translateRsvpStatus(st, lang)}
@@ -372,181 +525,125 @@ export function Guests() {
         }
       />
 
-      {/* Responsive Table / Mobile Cards */}
-      <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] overflow-hidden shadow-xs">
+      {/* Desktop Data Table */}
+      <div className="hidden md:block acm-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900/60 text-[11px] uppercase tracking-wider text-stone-500 dark:text-stone-400">
+            <thead className="acm-table-head">
               <tr>
                 <th className="px-4 py-3.5 font-semibold">{t('guests.colCode')}</th>
                 <th className="px-4 py-3.5 font-semibold">{t('guests.colGuest')}</th>
-                <th className="px-4 py-3.5 font-semibold hidden md:table-cell">{t('guests.colCategory')}</th>
-                <th className="px-4 py-3.5 font-semibold hidden sm:table-cell">{t('guests.colTable')}</th>
+                <th className="px-4 py-3.5 font-semibold">{t('guests.colCategory')}</th>
+                <th className="px-4 py-3.5 font-semibold">{t('guests.colTable')}</th>
+                <th className="px-4 py-3.5 font-semibold">{t('guests.colSent')}</th>
                 <th className="px-4 py-3.5 font-semibold">{t('guests.colRsvp')}</th>
                 <th className="px-4 py-3.5 font-semibold text-right">{t('common.actions')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
+            <tbody className="divide-y divide-[#D9B8A7]/35 dark:divide-[#6D5145]/35">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-stone-500">
+                  <td colSpan={7} className="px-4 py-12 text-center text-[#6D5145] dark:text-[#D9B8A7]/70">
                     {t('guests.empty')}
                   </td>
                 </tr>
               ) : (
-                filtered.map((g) => {
-                  const rsvpBadge =
-                    g.rsvp === 'Oui'
-                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                      : g.rsvp === 'Non'
-                        ? 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300'
-                        : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300';
-
-                  return (
-                    <tr key={g.id} className="hover:bg-stone-50/70 dark:hover:bg-stone-800/30 transition">
-                      <td className="px-4 py-3.5 font-mono-code text-xs font-bold text-[#9c7914] dark:text-[#e8d48b] whitespace-nowrap">
-                        {g.code}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <div className="font-semibold text-stone-900 dark:text-stone-100">{g.name}</div>
-                        <div className="text-xs text-stone-500 dark:text-stone-400 flex flex-wrap gap-x-2 items-center">
-                          <span>{translateGuestType(g.type, lang)}</span>
-                          {g.phone ? (
-                            <span>· {g.phone}</span>
-                          ) : (
-                            <span className="text-amber-700 dark:text-amber-400 font-semibold">
-                              · {t('guests.missingPhoneBadge')}
-                            </span>
-                          )}
-                          <span className="sm:hidden">· {t('guests.colTable')} : {g.table || '—'}</span>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 hidden md:table-cell">
-                        {g.category ? (
-                          <span className="inline-flex items-center rounded-lg bg-stone-100 dark:bg-stone-800 px-2.5 py-1 text-xs font-medium text-stone-700 dark:text-stone-300">
-                            {g.category}
-                          </span>
+                filtered.map((g) => (
+                  <tr key={g.id} className="hover:bg-[#F4EDE5]/55 dark:hover:bg-[#3B2C27]/35 transition-colors">
+                    <td className="px-4 py-3.5 font-mono-code text-xs font-bold text-[#8F6534] dark:text-[#D9B8A7] whitespace-nowrap">
+                      {g.code}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <div className="font-semibold text-[#171515] dark:text-[#F4EDE5]">{g.name}</div>
+                      <div className="text-xs text-[#6D5145] dark:text-[#D9B8A7]/75 flex flex-wrap gap-x-2 items-center">
+                        <span>{translateGuestType(g.type, lang)}</span>
+                        {g.phone ? (
+                          <span>· {g.phone}</span>
                         ) : (
-                          <span className="text-stone-400">—</span>
+                          <span className="text-amber-700 dark:text-amber-400 font-semibold">
+                            · {t('guests.missingPhoneBadge')}
+                          </span>
                         )}
-                      </td>
-                      <td className="px-4 py-3.5 hidden sm:table-cell text-stone-700 dark:text-stone-300">
-                        {g.table || '—'}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <span
-                          className={`inline-flex rounded-lg px-2.5 py-1 text-xs font-semibold ${
-                            g.rsvp === 'Oui' || g.rsvp === 'Non' ? 'uppercase tracking-wide' : ''
-                          } ${rsvpBadge}`}
-                        >
-                          {translateRsvpStatus(g.rsvp, lang)}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3.5">
+                      {g.category ? (
+                        <span className="inline-flex items-center rounded-lg bg-[#F4EDE5] dark:bg-[#29211F] border border-[#D9B8A7]/50 dark:border-[#6D5145]/45 px-2.5 py-1 text-xs font-medium text-[#6D5145] dark:text-[#D9B8A7]">
+                          {g.category}
                         </span>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <div className="flex items-center justify-end gap-1">
-                          <button
-                            type="button"
-                            onClick={() => setInvitePreviewGuest(g)}
-                            title={
-                              g.rsvp === 'Oui'
-                                ? t('guests.inviteActivatedTitle')
-                                : t('guests.inviteLockedTitle')
-                            }
-                            aria-label={`${g.name} — ${g.rsvp === 'Oui' ? t('guests.inviteActivatedTitle') : t('guests.inviteLockedTitle')}`}
-                            className={`btn-icon ${
-                              g.rsvp === 'Oui'
-                                ? 'text-[#9c7914] dark:text-[#e8d48b] hover:bg-amber-50 dark:hover:bg-amber-950/30'
-                                : 'text-stone-400 dark:text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800'
-                            }`}
-                          >
-                            {g.rsvp === 'Oui' ? (
-                              <QrCode className="h-4 w-4" aria-hidden="true" />
-                            ) : (
-                              <Lock className="h-4 w-4" aria-hidden="true" />
-                            )}
-                          </button>
-                          {(g.phone || '').replace(/\D/g, '').length >= 6 ? (
-                            <a
-                              href={buildWhatsAppRsvpUrl(g)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={() => handleMarkWhatsAppRsvpSent(g)}
-                              title={t('guests.whatsappTitle')}
-                              aria-label={`${t('guests.whatsappTitle')} — ${g.name}`}
-                              className="btn-icon text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
-                            >
-                              <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                            </a>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                showToast(t('guests.phoneRequiredToast', { name: g.name }), 'error');
-                                openEdit(g);
-                              }}
-                              title={t('guests.missingPhoneBadge')}
-                              aria-label={`${t('guests.missingPhoneBadge')} — ${g.name}`}
-                              className="btn-icon text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30"
-                            >
-                              <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                            </button>
-                          )}
-                          {g.locked && (
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                await upsertGuest({
-                                  ...g,
-                                  rsvp: 'En attente',
-                                  locked: false,
-                                  invitationActive: false,
-                                  rsvpDate: '',
-                                  rsvpTime: '',
-                                });
-                                showToast(t('guests.unlockedToast', { name: g.name }), 'info');
-                              }}
-                              title={t('guests.unlockTooltip')}
-                              aria-label={`${t('guests.unlockTooltip')} — ${g.name}`}
-                              className="btn-icon text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/30"
-                            >
-                              <LockOpen className="h-4 w-4" aria-hidden="true" />
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => openEdit(g)}
-                            aria-label={`${t('common.edit')} ${g.name}`}
-                            className="btn-icon text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800"
-                          >
-                            <Pencil className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              const ok = await confirmAction({
-                                title: t('guests.deleteTitle', { name: g.name }),
-                                message: t('guests.deleteMsg'),
-                                danger: true,
-                              });
-                              if (ok) {
-                                await deleteGuest(g);
-                                showToast(t('guests.deletedToast', { name: g.name }), 'info');
-                              }
-                            }}
-                            aria-label={`${t('common.delete')} ${g.name}`}
-                            className="btn-icon text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
-                          >
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
+                      ) : (
+                        <span className="text-[#6D5145]/50">—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3.5 text-[#171515] dark:text-[#F4EDE5]/90">
+                      {g.table || '—'}
+                    </td>
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      {renderSentBadge(g)}
+                    </td>
+                    <td className="px-4 py-3.5 whitespace-nowrap">
+                      {renderRsvpBadge(g.rsvp)}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      {renderGuestActions(g, false)}
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Mobile Touch Cards */}
+      <div className="md:hidden space-y-3">
+        {filtered.length === 0 ? (
+          <div className="acm-card px-4 py-10 text-center text-sm text-[#6D5145] dark:text-[#D9B8A7]/70">
+            {t('guests.empty')}
+          </div>
+        ) : (
+          filtered.map((g) => (
+            <article key={g.id} className="acm-card p-4 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-mono-code text-xs font-bold text-[#8F6534] dark:text-[#D9B8A7]">
+                      {g.code}
+                    </span>
+                    {g.category && (
+                      <span className="rounded-md bg-[#F4EDE5] dark:bg-[#29211F] border border-[#D9B8A7]/50 dark:border-[#6D5145]/45 px-2 py-0.5 text-[11px] font-medium text-[#6D5145] dark:text-[#D9B8A7]">
+                        {g.category}
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="text-base font-bold text-[#171515] dark:text-[#F4EDE5] mt-0.5 truncate">
+                    {g.name}
+                  </h2>
+                  <p className="text-xs text-[#6D5145] dark:text-[#D9B8A7]/75 mt-0.5">
+                    {translateGuestType(g.type, lang)} · {t('guests.colTable')} : {g.table || '—'}
+                  </p>
+                  <p className="text-xs mt-0.5">
+                    {g.phone ? (
+                      <span className="text-[#6D5145] dark:text-[#D9B8A7]/80">{g.phone}</span>
+                    ) : (
+                      <span className="text-amber-700 dark:text-amber-400 font-semibold">
+                        {t('guests.missingPhoneBadge')}
+                      </span>
+                    )}
+                  </p>
+                </div>
+                <div className="flex flex-col items-end gap-1.5 shrink-0">
+                  {renderRsvpBadge(g.rsvp)}
+                  {renderSentBadge(g)}
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-[#D9B8A7]/35 dark:border-[#6D5145]/35 flex items-center justify-end">
+                {renderGuestActions(g, true)}
+              </div>
+            </article>
+          ))
+        )}
       </div>
 
       {/* Add/Edit Guest Modal */}
@@ -557,7 +654,7 @@ export function Guests() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
-            className="fixed inset-0 z-[1300] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+            className="fixed inset-0 z-[1300] flex items-center justify-center bg-black/65 backdrop-blur-xs p-4"
             role="dialog"
             aria-modal="true"
             aria-labelledby="guest-modal-title"
@@ -568,18 +665,18 @@ export function Guests() {
               exit={{ opacity: 0, scale: 0.96, y: 10 }}
               transition={{ duration: 0.18, ease: 'easeOut' }}
               onSubmit={handleSubmit}
-              className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#1b1916] border border-stone-200 dark:border-stone-800 p-6 shadow-2xl space-y-4 max-h-[90dvh] overflow-y-auto"
+              className="acm-modal w-full max-w-lg p-6 space-y-4 max-h-[90dvh] overflow-y-auto"
             >
               <div className="flex items-center justify-between">
-                <h2 id="guest-modal-title" className="text-lg font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-[#c9a227]" aria-hidden="true" />
+                <h2 id="guest-modal-title" className="font-luxury-title text-lg font-bold text-[#171515] dark:text-[#F4EDE5] flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-[#B88952]" aria-hidden="true" />
                   {editingGuest ? t('guests.editTitle', { name: editingGuest.name }) : t('guests.newTitle')}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
                   aria-label={t('common.close')}
-                  className="btn-icon text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"
+                  className="btn-icon text-[#6D5145] dark:text-[#D9B8A7] hover:bg-[#D9B8A7]/20 dark:hover:bg-[#6D5145]/25"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -597,7 +694,7 @@ export function Guests() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">
+                  <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">
                     {t('guests.fullName')}
                   </label>
                   <input
@@ -609,12 +706,12 @@ export function Guests() {
                       if (formError) setFormError('');
                     }}
                     placeholder={t('guests.fullNamePlaceholder')}
-                    className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                    className="acm-input"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">
+                  <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">
                     {t('guests.whatsappPhone')}
                   </label>
                   <input
@@ -626,18 +723,18 @@ export function Guests() {
                       if (formError) setFormError('');
                     }}
                     placeholder="+243..."
-                    className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                    className="acm-input"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">
+                  <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">
                     {t('guests.typeLabel')}
                   </label>
                   <select
                     value={type}
                     onChange={(e) => setType(e.target.value as GuestType)}
-                    className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                    className="acm-select"
                   >
                     <option value="Singleton">{t('guests.typeSingleton')}</option>
                     <option value="Couple">{t('guests.typeCouple')}</option>
@@ -646,13 +743,13 @@ export function Guests() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">
+                  <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">
                     {t('common.category')}
                   </label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                    className="acm-select"
                   >
                     <option value="">{t('guests.noCategory')}</option>
                     {guestCategories.map((c) => (
@@ -664,7 +761,7 @@ export function Guests() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1">
+                  <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">
                     {t('guests.colTable')}
                   </label>
                   <input
@@ -673,7 +770,7 @@ export function Guests() {
                     value={table}
                     onChange={(e) => setTable(e.target.value)}
                     placeholder={t('guests.tablePlaceholder')}
-                    className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                    className="acm-input"
                   />
                   <datalist id="table-suggestions">
                     {tableNames.map((tn) => (
@@ -682,14 +779,14 @@ export function Guests() {
                   </datalist>
                 </div>
 
-                <div className="sm:col-span-2 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900/60 p-3 text-xs space-y-1">
+                <div className="sm:col-span-2 rounded-xl border border-[#D9B8A7]/60 dark:border-[#6D5145]/50 bg-[#F4EDE5]/60 dark:bg-[#171515]/70 p-3 text-xs space-y-1">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-stone-600 dark:text-stone-400">{t('guests.rsvpStatus')}</span>
-                    <span className="font-bold text-stone-900 dark:text-stone-100">
+                    <span className="font-semibold text-[#6D5145] dark:text-[#D9B8A7]">{t('guests.rsvpStatus')}</span>
+                    <span className="font-bold text-[#171515] dark:text-[#F4EDE5]">
                       {translateRsvpStatus(editingGuest ? editingGuest.rsvp : 'En attente', lang)}
                     </span>
                   </div>
-                  <p className="text-stone-500 dark:text-stone-400 leading-relaxed">
+                  <p className="text-[#6D5145] dark:text-[#D9B8A7]/80 leading-relaxed">
                     {t('guests.modalRule', { deadline: deadlineLabel })}
                   </p>
                 </div>
@@ -721,6 +818,6 @@ export function Guests() {
           onClose={() => setInvitePreviewGuest(null)}
         />
       )}
-    </div>
+    </motion.div>
   );
 }

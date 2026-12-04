@@ -144,17 +144,17 @@ export function InvitationModal({ guest, eventInfo, onClose, showWhatsApp = true
         initial={{ opacity: 0, scale: 0.96, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.2, ease: 'easeOut' }}
-        className="w-full max-w-2xl rounded-2xl bg-white dark:bg-[#1b1916] border border-stone-200 dark:border-stone-800 shadow-2xl overflow-hidden my-auto print:border-none print:shadow-none print:max-w-none"
+        className="w-full max-w-2xl acm-modal overflow-hidden my-auto print:border-none print:shadow-none print:max-w-none"
       >
         {/* Toolbar (hidden in print) */}
-        <div className="no-print flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-3.5 border-b border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-[#161412]">
+        <div className="no-print flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-3.5 border-b border-[#D9B8A7]/50 dark:border-[#6D5145]/45 bg-gradient-to-b from-[#FAF5EF] to-[#F4EDE5] dark:from-[#29211F] dark:to-[#171515]">
           <div className="flex items-center gap-2 min-w-0">
             {isUnlocked ? (
-              <Sparkles className="h-4 w-4 text-[#c9a227] shrink-0" aria-hidden="true" />
+              <Sparkles className="h-4 w-4 text-[#B88952] shrink-0" aria-hidden="true" />
             ) : (
-              <Lock className="h-4 w-4 text-amber-600 shrink-0" aria-hidden="true" />
+              <Lock className="h-4 w-4 text-[#C98267] shrink-0" aria-hidden="true" />
             )}
-            <h2 id="invite-modal-title" className="text-sm font-bold text-stone-900 dark:text-stone-100 truncate">
+            <h2 id="invite-modal-title" className="font-luxury-title text-sm font-bold text-[#171515] dark:text-[#F4EDE5] truncate">
               {t('inv.modalTitle', { name: guest.name })}
             </h2>
           </div>
@@ -214,29 +214,29 @@ export function InvitationModal({ guest, eventInfo, onClose, showWhatsApp = true
           </div>
         </div>
 
-        <div className="p-2.5 sm:p-6 max-h-[84dvh] overflow-y-auto bg-[#f4efe6] dark:bg-stone-950 print:max-h-none print:overflow-visible print:p-0 print:bg-white">
+        <div className="p-2.5 sm:p-6 max-h-[84dvh] overflow-y-auto bg-[#F4EDE5] dark:bg-[#171515] print:max-h-none print:overflow-visible print:p-0 print:bg-white">
           {!isUnlocked ? (
-            <div className="mx-auto max-w-md rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] p-7 text-center space-y-4 shadow-md">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+            <div className="mx-auto max-w-md rounded-2xl border border-[#D9B8A7]/60 dark:border-[#6D5145]/60 bg-white dark:bg-[#241D1B] p-7 text-center space-y-4 shadow-md">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F4EDE5] dark:bg-[#3B2C27] text-[#A66E4F] dark:text-[#D9B8A7] border border-[#B88952]/35">
                 <Lock className="h-6 w-6" aria-hidden="true" />
               </div>
               <div className="space-y-2">
-                <h3 className="font-serif-display text-lg font-bold text-stone-900 dark:text-stone-100">
+                <h3 className="font-luxury-title text-lg font-bold text-[#171515] dark:text-[#F4EDE5]">
                   {t('inv.lockedTitle')}
                 </h3>
                 {guest.rsvp === 'Non' ? (
-                  <p className="text-sm text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-sm text-[#6D5145] dark:text-[#D9B8A7]/80 leading-relaxed">
                     {t('inv.lockedNo', { name: guest.name, code: guest.code })}
                   </p>
                 ) : (
-                  <p className="text-sm text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-sm text-[#6D5145] dark:text-[#D9B8A7]/80 leading-relaxed">
                     {t('inv.lockedPending', { name: guest.name, deadline: deadlineLabel })}
                   </p>
                 )}
               </div>
-              <div className="rounded-xl bg-stone-50 dark:bg-stone-900 border border-stone-200 dark:border-stone-800 px-4 py-2.5 text-xs text-stone-500 dark:text-stone-400">
+              <div className="rounded-xl bg-[#FAF5EF] dark:bg-[#171515] border border-[#D9B8A7]/50 dark:border-[#6D5145]/50 px-4 py-2.5 text-xs text-[#6D5145] dark:text-[#D9B8A7]/80">
                 {t('inv.currentStatus')}{' '}
-                <strong className="text-stone-800 dark:text-stone-200">{translateRsvpStatus(guest.rsvp, lang)}</strong> ·{' '}
+                <strong className="text-[#171515] dark:text-[#F4EDE5]">{translateRsvpStatus(guest.rsvp, lang)}</strong> ·{' '}
                 {t('guests.colCode')} : <span className="font-mono-code font-bold">{guest.code}</span>
               </div>
             </div>

@@ -4,21 +4,38 @@
 @layer base {
   :root {
     --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    --font-heading: "Poppins", "Playfair Display", system-ui, sans-serif;
     --font-serif: "Playfair Display", Georgia, serif;
     --font-script: "Great Vibes", cursive;
     --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
-    --acm-gold: #c9a227;
-    --acm-gold-light: #e8d48b;
-    --acm-surface: #f7f4ee;
-    --acm-card: #ffffff;
-    --acm-ink: #1a1816;
+    /* Wedding Luxury Brand Tokens */
+    --lux-noir: #171515;
+    --lux-gold: #B88952;
+    --lux-gold-soft: #D6AE7C;
+    --lux-gold-deep: #8F6534;
+    --lux-ivory: #F4EDE5;
+    --lux-terracotta: #C98267;
+    --lux-brun: #A66E4F;
+    --lux-white: #FFFFFF;
+    --lux-rose-nude: #D9B8A7;
+    --lux-brun-fonce: #6D5145;
+
+    /* Named Gradients */
+    --grad-luxury: linear-gradient(120deg, #171515, #6D5145, #B88952);
+    --grad-romantic: linear-gradient(120deg, #F4EDE5, #D9B8A7, #C98267);
+    --grad-terracotta: linear-gradient(120deg, #A66E4F, #C98267, #E5BDA7);
+    --grad-dark-surface: linear-gradient(145deg, #171515, #29211F, #3B2C27);
+
+    --acm-surface: #F4EDE5;
+    --acm-card: #FFFFFF;
+    --acm-ink: #171515;
   }
 
   .dark {
-    --acm-surface: #11100e;
-    --acm-card: #1b1916;
-    --acm-ink: #f5f2eb;
+    --acm-surface: #171515;
+    --acm-card: #241D1B;
+    --acm-ink: #F4EDE5;
   }
 
   html {
@@ -29,19 +46,37 @@
 
   body {
     background-color: var(--acm-surface);
+    background-image:
+      radial-gradient(ellipse 76% 48% at 92% -4%, rgba(184, 137, 82, 0.14), transparent 62%),
+      radial-gradient(ellipse 62% 46% at 6% 102%, rgba(201, 130, 103, 0.12), transparent 58%),
+      linear-gradient(145deg, #FAF6F1 0%, #F4EDE5 55%, #EDE1D5 100%);
+    background-attachment: fixed;
     color: var(--acm-ink);
     min-height: 100vh;
     min-height: 100dvh;
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: contain;
+    overflow-x: hidden;
     transition: background-color 200ms ease, color 200ms ease;
   }
 
+  .dark body {
+    background-image:
+      radial-gradient(ellipse 78% 48% at 92% -4%, rgba(184, 137, 82, 0.13), transparent 60%),
+      radial-gradient(ellipse 64% 48% at 8% 104%, rgba(201, 130, 103, 0.1), transparent 58%),
+      linear-gradient(145deg, #171515 0%, #221B19 52%, #131111 100%);
+  }
+
   :focus-visible {
-    outline: 2px solid #c9a227;
+    outline: 2px solid #B88952;
     outline-offset: 2px;
   }
+}
+
+.font-luxury-title {
+  font-family: var(--font-heading);
+  letter-spacing: -0.02em;
 }
 
 .font-serif-display {
@@ -54,46 +89,231 @@
 
 .font-mono-code {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 @layer components {
+  .acm-canvas {
+    background-color: #F4EDE5;
+    background-image:
+      radial-gradient(ellipse 76% 48% at 92% -4%, rgba(184, 137, 82, 0.14), transparent 62%),
+      radial-gradient(ellipse 62% 46% at 6% 102%, rgba(201, 130, 103, 0.12), transparent 58%),
+      linear-gradient(145deg, #FAF6F1 0%, #F4EDE5 55%, #EDE1D5 100%);
+  }
+
+  .dark .acm-canvas {
+    background-color: #171515;
+    background-image:
+      radial-gradient(ellipse 78% 48% at 92% -4%, rgba(184, 137, 82, 0.13), transparent 60%),
+      radial-gradient(ellipse 64% 48% at 8% 104%, rgba(201, 130, 103, 0.1), transparent 58%),
+      linear-gradient(145deg, #171515 0%, #221B19 52%, #131111 100%);
+  }
+
+  .acm-auth-backdrop {
+    background-color: #171515;
+    background-image:
+      radial-gradient(circle at 18% 18%, rgba(184, 137, 82, 0.22), transparent 46%),
+      radial-gradient(circle at 84% 82%, rgba(201, 130, 103, 0.18), transparent 48%),
+      radial-gradient(ellipse 70% 50% at 50% 0%, rgba(217, 184, 167, 0.08), transparent 60%),
+      linear-gradient(145deg, #171515 0%, #29211F 52%, #3B2C27 100%);
+  }
+
+  .acm-sidebar-bg {
+    background-color: #171515;
+    background-image:
+      radial-gradient(ellipse 120% 34% at 50% 0%, rgba(184, 137, 82, 0.18), transparent 72%),
+      radial-gradient(ellipse 90% 30% at 50% 100%, rgba(201, 130, 103, 0.1), transparent 70%),
+      linear-gradient(160deg, #171515 0%, #241D1B 52%, #2E231F 100%);
+  }
+
+  .acm-header-glass {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(244, 237, 229, 0.86) 100%);
+    box-shadow: 0 1px 0 rgba(184, 137, 82, 0.18), 0 8px 24px -14px rgba(23, 21, 21, 0.12);
+  }
+
+  .dark .acm-header-glass {
+    background: linear-gradient(180deg, rgba(29, 24, 22, 0.9) 0%, rgba(23, 21, 21, 0.88) 100%);
+    box-shadow: 0 1px 0 rgba(184, 137, 82, 0.16), 0 10px 28px -14px rgba(0, 0, 0, 0.55);
+  }
+
+  .acm-card {
+    @apply rounded-2xl border border-[#D9B8A7]/55 dark:border-[#6D5145]/45;
+    background: linear-gradient(180deg, #FFFFFF 0%, #FAF5EF 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 8px 24px -14px rgba(23, 21, 21, 0.1);
+  }
+
+  .dark .acm-card {
+    background: linear-gradient(145deg, #241D1B 0%, #1D1817 60%, #171515 100%);
+    box-shadow: inset 0 1px 0 rgba(244, 237, 229, 0.05), 0 12px 28px -14px rgba(0, 0, 0, 0.55);
+  }
+
+  .acm-kpi-card {
+    @apply rounded-2xl border border-[#D9B8A7]/60 dark:border-[#6D5145]/45 transition-all duration-200;
+    background:
+      radial-gradient(circle at 100% 0%, rgba(184, 137, 82, 0.13), transparent 58%),
+      radial-gradient(circle at 0% 100%, rgba(201, 130, 103, 0.06), transparent 55%),
+      linear-gradient(180deg, #FFFFFF 0%, #F8F1E9 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 8px 20px -12px rgba(23, 21, 21, 0.1);
+  }
+
+  .acm-kpi-card:hover {
+    border-color: rgba(184, 137, 82, 0.75);
+    transform: translateY(-2px);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 16px 32px -14px rgba(166, 110, 79, 0.24);
+  }
+
+  .dark .acm-kpi-card {
+    background:
+      radial-gradient(circle at 100% 0%, rgba(184, 137, 82, 0.14), transparent 60%),
+      radial-gradient(circle at 0% 100%, rgba(201, 130, 103, 0.08), transparent 55%),
+      linear-gradient(145deg, #29211F 0%, #1E1918 65%, #171515 100%);
+    box-shadow: inset 0 1px 0 rgba(244, 237, 229, 0.06), 0 10px 26px -14px rgba(0, 0, 0, 0.55);
+  }
+
+  .dark .acm-kpi-card:hover {
+    border-color: rgba(184, 137, 82, 0.7);
+    box-shadow: inset 0 1px 0 rgba(244, 237, 229, 0.08), 0 16px 34px -14px rgba(184, 137, 82, 0.22);
+  }
+
+  .acm-modal {
+    @apply rounded-2xl border border-[#D9B8A7]/70 dark:border-[#6D5145]/60 shadow-2xl;
+    background:
+      radial-gradient(ellipse 90% 42% at 50% 0%, rgba(184, 137, 82, 0.1), transparent 65%),
+      linear-gradient(180deg, #FFFFFF 0%, #F9F3EC 100%);
+  }
+
+  .dark .acm-modal {
+    background:
+      radial-gradient(ellipse 90% 42% at 50% 0%, rgba(184, 137, 82, 0.12), transparent 65%),
+      linear-gradient(145deg, #29211F 0%, #1F1A19 60%, #171515 100%);
+  }
+
+  .acm-table-head {
+    @apply border-b border-[#D9B8A7]/50 dark:border-[#6D5145]/45 text-[11px] uppercase tracking-wider text-[#6D5145] dark:text-[#D9B8A7];
+    background: linear-gradient(120deg, #FBF8F4 0%, #F4EDE5 55%, #EFE3D7 100%);
+  }
+
+  .dark .acm-table-head {
+    background: linear-gradient(145deg, #251E1C 0%, #1D1817 65%, #171515 100%);
+  }
+
+  .acm-gold-gradient {
+    background-image: linear-gradient(120deg, #A66E4F 0%, #B88952 52%, #D6AE7C 100%);
+  }
+
+  .acm-luxury-gradient {
+    background-image: var(--grad-luxury);
+  }
+
+  .acm-romantic-gradient {
+    background-image: var(--grad-romantic);
+  }
+
+  .acm-terracotta-gradient {
+    background-image: var(--grad-terracotta);
+  }
+
+  .acm-dark-surface {
+    background-image: var(--grad-dark-surface);
+  }
+
+  .acm-input {
+    @apply w-full min-h-[42px] rounded-xl border border-[#D9B8A7]/80 dark:border-[#6D5145]/70 bg-white dark:bg-[#1A1615] px-3.5 text-sm text-[#171515] dark:text-[#F4EDE5] placeholder:text-[#6D5145]/60 dark:placeholder:text-[#D9B8A7]/45 transition-colors focus:border-[#B88952] focus:outline-none;
+  }
+
+  .acm-select {
+    @apply w-full min-h-[42px] rounded-xl border border-[#D9B8A7]/80 dark:border-[#6D5145]/70 bg-white dark:bg-[#1A1615] px-3.5 text-sm text-[#171515] dark:text-[#F4EDE5] transition-colors focus:border-[#B88952] focus:outline-none cursor-pointer;
+  }
+
   .btn-primary {
-    @apply min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl bg-stone-900 dark:bg-[#c9a227] px-4 py-2 text-sm font-semibold text-white dark:text-stone-950 shadow-sm hover:bg-stone-800 dark:hover:bg-[#d8b33a] hover:shadow-md active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:pointer-events-none;
+    @apply min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border border-[#6D5145]/60 dark:border-[#B88952]/70 px-4 py-2 text-sm font-semibold text-white dark:text-[#171515] shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_16px_-6px_rgba(23,21,21,0.45)] hover:shadow-md active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:pointer-events-none;
+    background-image: linear-gradient(120deg, #171515 0%, #4F3A32 52%, #8E6539 100%);
+  }
+
+  .btn-primary:hover {
+    background-image: linear-gradient(120deg, #241D1B 0%, #6D5145 48%, #B88952 100%);
+  }
+
+  .dark .btn-primary {
+    background-image: linear-gradient(120deg, #D9B8A7 0%, #B88952 52%, #C98267 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 20px -8px rgba(184, 137, 82, 0.5);
+  }
+
+  .dark .btn-primary:hover {
+    background-image: linear-gradient(120deg, #F4EDE5 0%, #C89B63 52%, #D49178 100%);
   }
 
   .btn-secondary {
-    @apply min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#1b1916] px-3.5 py-2 text-xs sm:text-sm font-semibold text-stone-800 dark:text-stone-200 shadow-2xs hover:border-[#c9a227] hover:bg-stone-50 dark:hover:bg-stone-800/70 active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:pointer-events-none;
+    @apply min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#D9B8A7]/80 dark:border-[#6D5145]/75 bg-gradient-to-b from-white to-[#F4EDE5] dark:from-[#29211F] dark:to-[#1C1716] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#171515] dark:text-[#F4EDE5] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_2px_6px_rgba(23,21,21,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_4px_10px_rgba(0,0,0,0.3)] hover:border-[#B88952] hover:from-white hover:to-[#F7EFE6] dark:hover:from-[#342926] dark:hover:to-[#231C1B] active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:pointer-events-none;
   }
 
   .btn-crimson {
-    @apply min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#8f0d0d] to-[#730808] px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-sm hover:from-[#a11212] hover:to-[#820b0b] hover:shadow-md active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:pointer-events-none;
+    @apply min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl border border-[#A66E4F]/60 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_8px_18px_-6px_rgba(166,110,79,0.48)] hover:shadow-md active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:pointer-events-none;
+    background-image: linear-gradient(120deg, #6D5145 0%, #A66E4F 52%, #C98267 100%);
+  }
+
+  .btn-crimson:hover {
+    background-image: linear-gradient(120deg, #7D5C4E 0%, #B87B5A 52%, #D49076 100%);
   }
 
   .btn-emerald {
-    @apply min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-emerald-800 hover:shadow-md active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:pointer-events-none;
+    @apply min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-gradient-to-b from-emerald-600 via-emerald-700 to-emerald-800 px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_6px_14px_-6px_rgba(4,120,87,0.45)] hover:from-emerald-500 hover:to-emerald-700 hover:shadow-md active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:pointer-events-none;
   }
 
   .btn-danger-outline {
-    @apply min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-200 dark:border-red-900 bg-red-50/90 dark:bg-red-950/35 px-3.5 py-2 text-xs sm:text-sm font-semibold text-red-700 dark:text-red-300 shadow-2xs hover:bg-red-100 dark:hover:bg-red-950/60 hover:border-red-300 dark:hover:border-red-700 active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:pointer-events-none;
+    @apply min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-200 dark:border-red-900 bg-gradient-to-b from-red-50 to-red-100/75 dark:from-red-950/45 dark:to-red-950/25 px-3.5 py-2 text-xs sm:text-sm font-semibold text-red-700 dark:text-red-300 shadow-2xs hover:from-red-100 hover:to-red-100 dark:hover:from-red-950/70 dark:hover:to-red-950/45 hover:border-red-300 dark:hover:border-red-700 active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:pointer-events-none;
   }
 
   .btn-danger-solid {
-    @apply min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-red-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-800 active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:pointer-events-none;
+    @apply min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-500/40 bg-gradient-to-b from-red-600 to-red-700 px-4 py-2 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_4px_12px_-4px_rgba(185,28,28,0.4)] hover:from-red-500 hover:to-red-700 active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:pointer-events-none;
   }
 
   .btn-icon {
-    @apply inline-flex items-center justify-center rounded-lg p-2 transition-all duration-150 active:scale-95 cursor-pointer;
+    @apply inline-flex items-center justify-center rounded-xl p-2 transition-all duration-150 active:scale-95 cursor-pointer;
+  }
+
+  .acm-skeleton {
+    @apply rounded-xl bg-[#E8DDD1]/80 dark:bg-[#2F2623]/80 relative overflow-hidden;
+  }
+
+  .acm-skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.45) 50%,
+      transparent 100%
+    );
+    animation: acm-shimmer 1.5s infinite;
+  }
+
+  .dark .acm-skeleton::after {
+    background-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(184, 137, 82, 0.14) 50%,
+      transparent 100%
+    );
+  }
+}
+
+@keyframes acm-shimmer {
+  100% {
+    transform: translateX(100%);
   }
 }
 
 @keyframes acm-row-blink {
   0%, 100% {
     background-color: transparent;
-    box-shadow: inset 0 0 0 0 rgba(245, 158, 11, 0);
+    box-shadow: inset 0 0 0 0 rgba(184, 137, 82, 0);
   }
   50% {
-    background-color: rgba(245, 158, 11, 0.32);
-    box-shadow: inset 0 0 0 2px rgba(217, 119, 6, 0.85);
+    background-color: rgba(184, 137, 82, 0.28);
+    box-shadow: inset 0 0 0 2px rgba(201, 130, 103, 0.9);
   }
 }
 

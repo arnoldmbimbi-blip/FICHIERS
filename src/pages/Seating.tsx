@@ -773,10 +773,10 @@ export function Seating() {
       {/* Header Bar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h1 className="font-serif-display text-2xl sm:text-3xl font-bold text-stone-900 dark:text-stone-100">
+          <h1 className="font-luxury-title text-2xl sm:text-3xl font-bold text-[#171515] dark:text-[#F4EDE5]">
             {t('seating.title')}
           </h1>
-          <p className="text-sm text-stone-600 dark:text-stone-400">
+          <p className="text-sm text-[#6D5145] dark:text-[#D9B8A7]/80">
             {t('seating.subtitle')}
           </p>
         </div>
@@ -785,9 +785,9 @@ export function Seating() {
           <button
             type="button"
             onClick={handleApplyModelLayout}
-            className="btn-secondary !min-h-[40px] !border-[#c9a227]/60 !bg-amber-50/75 dark:!bg-amber-950/30 !text-[#8b6b10] dark:!text-[#e8d48b] hover:!bg-amber-100/75"
+            className="btn-secondary !min-h-[40px] !border-[#B88952]/55 !bg-gradient-to-b !from-[#FAF4EC] !to-[#F0E2CF] dark:!from-[#2F241E] dark:!to-[#211A17] !text-[#8F6534] dark:!text-[#D9B8A7]"
           >
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            <Sparkles className="h-4 w-4 text-[#B88952]" aria-hidden="true" />
             {t('seating.modelBtn')}
           </button>
 
@@ -803,19 +803,37 @@ export function Seating() {
             {t('common.exportPdf')}
           </button>
 
-          <button
-            type="button"
-            onClick={() => setIs3D((v) => !v)}
-            aria-pressed={is3D}
-            className={`min-h-[40px] inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold shadow-sm hover:shadow-md active:scale-[0.98] transition-all duration-150 cursor-pointer ${
-              is3D
-                ? 'bg-[#0d7377] text-white'
-                : 'bg-stone-900 dark:bg-[#c9a227] text-white dark:text-stone-950'
-            }`}
+          <div
+            role="group"
+            aria-label={is3D ? t('seating.view3d') : t('seating.view2d')}
+            className="inline-flex rounded-xl border border-[#D9B8A7]/80 dark:border-[#6D5145]/75 bg-[#F4EDE5]/80 dark:bg-[#1C1716] p-1 shadow-xs"
           >
-            <Box className="h-4 w-4" aria-hidden="true" />
-            {is3D ? t('seating.view2d') : t('seating.view3d')}
-          </button>
+            <button
+              type="button"
+              onClick={() => setIs3D(false)}
+              aria-pressed={!is3D}
+              className={`min-h-[32px] inline-flex items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-all cursor-pointer ${
+                !is3D
+                  ? 'acm-luxury-gradient text-[#F4EDE5] shadow-xs'
+                  : 'text-[#6D5145] dark:text-[#D9B8A7] hover:text-[#171515] dark:hover:text-white'
+              }`}
+            >
+              {t('seating.view2d')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIs3D(true)}
+              aria-pressed={is3D}
+              className={`min-h-[32px] inline-flex items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-all cursor-pointer ${
+                is3D
+                  ? 'acm-terracotta-gradient text-white shadow-xs'
+                  : 'text-[#6D5145] dark:text-[#D9B8A7] hover:text-[#171515] dark:hover:text-white'
+              }`}
+            >
+              <Box className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('seating.view3d')}
+            </button>
+          </div>
 
           {tables.length > 0 && (
             <button
@@ -845,20 +863,20 @@ export function Seating() {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         {/* Canvas Zone (8 cols) */}
         <div className="xl:col-span-8 space-y-4">
-          <div className="relative rounded-2xl border border-stone-200 dark:border-stone-800 bg-[#f6f3ec] dark:bg-[#141210] overflow-hidden shadow-xs">
+          <div className="relative rounded-2xl border border-[#D9B8A7]/70 dark:border-[#6D5145]/60 bg-gradient-to-br from-[#F9F4ED] via-[#F2E8DC] to-[#E8D8C6] dark:from-[#1D1816] dark:via-[#171515] dark:to-[#121010] overflow-hidden shadow-sm">
             {/* Floating Left Vertical Control Rail (desktop) / Top strip (mobile) */}
-            <div className="flex sm:flex-col items-center justify-between sm:justify-start gap-2 sm:gap-3 p-2.5 sm:p-3 bg-white/95 dark:bg-[#1b1916]/95 backdrop-blur-xs border-b sm:border-b-0 sm:border border-stone-200 dark:border-stone-800 sm:rounded-2xl sm:shadow-lg sm:absolute sm:left-3 sm:top-3 sm:z-30 sm:w-[96px] text-center">
-              <div className="hidden sm:flex flex-col items-center gap-1 pb-2 border-b border-stone-100 dark:border-stone-800 w-full">
-                <div className="h-8 w-8 rounded-lg bg-stone-100 dark:bg-stone-800 flex items-center justify-center text-[#0d7377] dark:text-[#e8d48b]">
+            <div className="flex sm:flex-col items-center justify-between sm:justify-start gap-2 sm:gap-3 p-2.5 sm:p-3 bg-gradient-to-b from-white/95 to-[#F4EDE5]/95 dark:from-[#29211F]/95 dark:to-[#171515]/95 backdrop-blur-md border-b sm:border-b-0 sm:border border-[#D9B8A7]/70 dark:border-[#6D5145]/60 sm:rounded-2xl sm:shadow-lg sm:absolute sm:left-3 sm:top-3 sm:z-30 sm:w-[96px] text-center">
+              <div className="hidden sm:flex flex-col items-center gap-1 pb-2 border-b border-[#D9B8A7]/40 dark:border-[#6D5145]/40 w-full">
+                <div className="h-8 w-8 rounded-lg bg-[#B88952]/15 flex items-center justify-center text-[#8F6534] dark:text-[#D9B8A7]">
                   <Move className="h-4 w-4" aria-hidden="true" />
                 </div>
-                <span className="text-[10px] leading-tight text-stone-500 dark:text-stone-400">
+                <span className="text-[10px] leading-tight text-[#6D5145] dark:text-[#D9B8A7]/80">
                   {t('seating.dragHint')}
                 </span>
               </div>
 
-              <div className="flex sm:flex-col items-center gap-1.5 sm:pb-2 sm:border-b sm:border-stone-100 sm:dark:border-stone-800 sm:w-full">
-                <span className="hidden sm:block text-[10px] font-semibold text-stone-500 uppercase tracking-wider">
+              <div className="flex sm:flex-col items-center gap-1.5 sm:pb-2 sm:border-b sm:border-[#D9B8A7]/40 sm:dark:border-[#6D5145]/40 sm:w-full">
+                <span className="hidden sm:block text-[10px] font-semibold text-[#6D5145] dark:text-[#D9B8A7] uppercase tracking-wider">
                   {t('seating.zoom')}
                 </span>
                 <div className="flex items-center gap-1">
@@ -866,7 +884,7 @@ export function Seating() {
                     type="button"
                     onClick={() => handleZoom(-0.1)}
                     aria-label={t('seating.zoomOut')}
-                    className="h-8 w-8 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 flex items-center justify-center hover:border-[#0d7377] active:scale-95 transition cursor-pointer"
+                    className="h-8 w-8 rounded-lg border border-[#D9B8A7]/80 dark:border-[#6D5145]/75 bg-white dark:bg-[#1A1615] flex items-center justify-center hover:border-[#B88952] active:scale-95 transition cursor-pointer"
                   >
                     <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -874,12 +892,12 @@ export function Seating() {
                     type="button"
                     onClick={() => handleZoom(0.1)}
                     aria-label={t('seating.zoomIn')}
-                    className="h-8 w-8 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 flex items-center justify-center hover:border-[#0d7377] active:scale-95 transition cursor-pointer"
+                    className="h-8 w-8 rounded-lg border border-[#D9B8A7]/80 dark:border-[#6D5145]/75 bg-white dark:bg-[#1A1615] flex items-center justify-center hover:border-[#B88952] active:scale-95 transition cursor-pointer"
                   >
                     <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 </div>
-                <span className="font-mono-code text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                <span className="font-mono-code text-[11px] font-semibold text-[#171515] dark:text-[#F4EDE5]">
                   {Math.round(zoom * 100)}%
                 </span>
               </div>
@@ -889,7 +907,7 @@ export function Seating() {
                   type="button"
                   disabled={undoStack.length === 0}
                   onClick={handleUndo}
-                  className="min-h-[34px] sm:w-full inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 disabled:opacity-35 cursor-pointer"
+                  className="min-h-[34px] sm:w-full inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-[#171515] dark:text-[#F4EDE5] hover:bg-[#D9B8A7]/25 dark:hover:bg-[#6D5145]/30 disabled:opacity-35 cursor-pointer"
                 >
                   <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{t('seating.undo')}</span>
@@ -898,7 +916,7 @@ export function Seating() {
                   type="button"
                   disabled={redoStack.length === 0}
                   onClick={handleRedo}
-                  className="min-h-[34px] sm:w-full inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 disabled:opacity-35 cursor-pointer"
+                  className="min-h-[34px] sm:w-full inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-[#171515] dark:text-[#F4EDE5] hover:bg-[#D9B8A7]/25 dark:hover:bg-[#6D5145]/30 disabled:opacity-35 cursor-pointer"
                 >
                   <Redo2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{t('seating.redo')}</span>
@@ -1035,7 +1053,7 @@ export function Seating() {
                     ))}
                   </div>
 
-                  {/* Drag-from-catalog teal drop preview */}
+                  {/* Drag-from-catalog luxury gold drop preview */}
                   {dropPreview && (
                     <div
                       style={{
@@ -1049,7 +1067,7 @@ export function Seating() {
                             ? '9999px'
                             : '12px',
                       }}
-                      className="pointer-events-none absolute z-40 bg-[#0d7377]/45 border-2 border-dashed border-[#0d7377] shadow-lg"
+                      className="pointer-events-none absolute z-40 bg-[#B88952]/35 border-2 border-dashed border-[#B88952] shadow-lg"
                     />
                   )}
 
@@ -1111,7 +1129,7 @@ export function Seating() {
                           isSelected
                             ? isLocked
                               ? 'ring-2 ring-amber-500 bg-amber-500/10'
-                              : 'ring-2 ring-[#0d7377] bg-[#0d7377]/10'
+                              : 'ring-2 ring-[#B88952] bg-[#B88952]/12'
                             : ''
                         }`}
                       >
@@ -1472,11 +1490,11 @@ export function Seating() {
                                 onPointerDown={(e) => startRotate(e, tbl, boxW, boxH)}
                                 title={t('seating.dragToRotate')}
                                 aria-label={t('seating.dragToRotate')}
-                                className="h-6 w-6 rounded-full bg-[#c9a227] hover:bg-[#b8901d] text-stone-950 border-2 border-white shadow-md flex items-center justify-center cursor-grab active:cursor-grabbing touch-none"
+                                className="h-6 w-6 rounded-full bg-[#B88952] hover:bg-[#A66E4F] text-[#171515] border-2 border-white shadow-md flex items-center justify-center cursor-grab active:cursor-grabbing touch-none"
                               >
                                 <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
                               </button>
-                              <div className="w-0.5 h-2.5 bg-[#0d7377]" />
+                              <div className="w-0.5 h-2.5 bg-[#B88952]" />
                             </div>
 
                             {/* Quick Lock Button on top-left when selected */}
@@ -1490,7 +1508,7 @@ export function Seating() {
                               title={t('seating.lockElement')}
                               aria-label={`${t('seating.lockElement')} ${tbl.name}`}
                               style={{ transform: `rotate(${-currentRot}deg)` }}
-                              className="absolute -top-2 -left-2 h-6 w-6 rounded-full bg-white text-stone-700 border border-stone-300 shadow-md flex items-center justify-center z-40 cursor-pointer hover:border-amber-500 hover:text-amber-700 transition"
+                              className="absolute -top-2 -left-2 h-6 w-6 rounded-full bg-white text-[#171515] border border-[#D9B8A7] shadow-md flex items-center justify-center z-40 cursor-pointer hover:border-[#B88952] hover:text-[#8F6534] transition"
                             >
                               <Unlock className="h-3 w-3" aria-hidden="true" />
                             </button>
@@ -1503,7 +1521,7 @@ export function Seating() {
                                 left: margin + tableW - 10,
                                 top: margin + tableH - 10,
                               }}
-                              className="absolute h-5 w-5 rounded-full bg-[#0d7377] border-2 border-white shadow cursor-nwse-resize touch-none z-40"
+                              className="absolute h-5 w-5 rounded-full bg-[#6D5145] border-2 border-white shadow cursor-nwse-resize touch-none z-40"
                             />
                           </>
                         )}
@@ -1515,35 +1533,35 @@ export function Seating() {
             </div>
           </div>
 
-          {/* Bottom Summary Bar matching Reference */}
-          <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] px-5 py-3.5 flex flex-wrap items-center justify-between gap-4 shadow-2xs">
+          {/* Bottom Summary Bar */}
+          <div className="acm-card px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-6">
               <div>
-                <div className="text-[11px] text-stone-500 uppercase tracking-wider font-semibold">{t('seating.room')}</div>
-                <div className="text-base font-bold text-stone-900 dark:text-stone-100">120 m²</div>
+                <div className="text-[11px] text-[#6D5145] dark:text-[#D9B8A7] uppercase tracking-wider font-semibold">{t('seating.room')}</div>
+                <div className="font-luxury-title text-base font-bold tabular-nums text-[#171515] dark:text-[#F4EDE5]">120 m²</div>
               </div>
-              <div className="h-7 w-px bg-stone-200 dark:bg-stone-800" />
+              <div className="h-7 w-px bg-[#D9B8A7]/50 dark:bg-[#6D5145]/50" />
               <div>
-                <div className="text-[11px] text-stone-500 uppercase tracking-wider font-semibold">{t('seating.placed')}</div>
-                <div className="text-base font-bold text-emerald-700 dark:text-emerald-400">
+                <div className="text-[11px] text-[#6D5145] dark:text-[#D9B8A7] uppercase tracking-wider font-semibold">{t('seating.placed')}</div>
+                <div className="font-luxury-title text-base font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
                   {placedCount} / {totalSeats}
                 </div>
               </div>
-              <div className="h-7 w-px bg-stone-200 dark:bg-stone-800" />
+              <div className="h-7 w-px bg-[#D9B8A7]/50 dark:bg-[#6D5145]/50" />
               <div>
-                <div className="text-[11px] text-stone-500 uppercase tracking-wider font-semibold">{t('seating.tables')}</div>
-                <div className="text-base font-bold text-stone-900 dark:text-stone-100">{seatingTables.length}</div>
+                <div className="text-[11px] text-[#6D5145] dark:text-[#D9B8A7] uppercase tracking-wider font-semibold">{t('seating.tables')}</div>
+                <div className="font-luxury-title text-base font-bold tabular-nums text-[#171515] dark:text-[#F4EDE5]">{seatingTables.length}</div>
               </div>
-              <div className="h-7 w-px bg-stone-200 dark:bg-stone-800 hidden sm:block" />
+              <div className="h-7 w-px bg-[#D9B8A7]/50 dark:bg-[#6D5145]/50 hidden sm:block" />
               <div className="hidden sm:block">
-                <div className="text-[11px] text-stone-500 uppercase tracking-wider font-semibold">{t('seating.toPlace')}</div>
-                <div className="text-base font-bold text-amber-700 dark:text-amber-400">
+                <div className="text-[11px] text-[#6D5145] dark:text-[#D9B8A7] uppercase tracking-wider font-semibold">{t('seating.toPlace')}</div>
+                <div className="font-luxury-title text-base font-bold tabular-nums text-[#8F6534] dark:text-[#D9B8A7]">
                   {unassignedGuests.length}
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-3 text-xs text-stone-600 dark:text-stone-400">
+            <div className="flex items-center gap-3 text-xs text-[#6D5145] dark:text-[#D9B8A7]">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-red-700" /> {t('seating.coupleLegend')}
               </span>
@@ -1559,16 +1577,16 @@ export function Seating() {
 
         {/* Right Panel: Catalog Tabs + Selected Table Inspector (4 cols) */}
         <aside className="xl:col-span-4 space-y-4">
-          <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] overflow-hidden shadow-2xs">
+          <div className="acm-card overflow-hidden">
             {/* Tabs: Éléments | Disposition */}
-            <div className="grid grid-cols-2 border-b border-stone-200 dark:border-stone-800">
+            <div className="grid grid-cols-2 border-b border-[#D9B8A7]/50 dark:border-[#6D5145]/50">
               <button
                 type="button"
                 onClick={() => setRightTab('elements')}
                 className={`min-h-[44px] text-sm font-semibold border-b-2 transition cursor-pointer ${
                   rightTab === 'elements'
-                    ? 'border-[#0d7377] text-[#0d7377] dark:border-[#c9a227] dark:text-[#e8d48b]'
-                    : 'border-transparent text-stone-500 hover:text-stone-800 dark:hover:text-stone-200'
+                    ? 'border-[#B88952] text-[#8F6534] dark:text-[#D9B8A7] bg-[#B88952]/8'
+                    : 'border-transparent text-[#6D5145] dark:text-[#D9B8A7]/70 hover:text-[#171515] dark:hover:text-[#F4EDE5]'
                 }`}
               >
                 {t('seating.tabElements')}
@@ -1578,8 +1596,8 @@ export function Seating() {
                 onClick={() => setRightTab('layout')}
                 className={`min-h-[44px] text-sm font-semibold border-b-2 transition cursor-pointer ${
                   rightTab === 'layout'
-                    ? 'border-[#0d7377] text-[#0d7377] dark:border-[#c9a227] dark:text-[#e8d48b]'
-                    : 'border-transparent text-stone-500 hover:text-stone-800 dark:hover:text-stone-200'
+                    ? 'border-[#B88952] text-[#8F6534] dark:text-[#D9B8A7] bg-[#B88952]/8'
+                    : 'border-transparent text-[#6D5145] dark:text-[#D9B8A7]/70 hover:text-[#171515] dark:hover:text-[#F4EDE5]'
                 }`}
               >
                 {t('seating.tabLayout')}
@@ -1589,7 +1607,7 @@ export function Seating() {
             {rightTab === 'elements' ? (
               <div className="p-4 space-y-5 max-h-[430px] overflow-y-auto">
                 <div>
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500 mb-2.5">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[#6D5145] dark:text-[#D9B8A7] mb-2.5">
                     {t('seating.tables')}
                   </h2>
                   <div className="grid grid-cols-3 gap-2">
@@ -1612,14 +1630,14 @@ export function Seating() {
                               setDropPreview(null);
                             }}
                             onClick={() => addPresetAt(key)}
-                            className="rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50/70 dark:bg-stone-900/50 hover:border-[#0d7377] dark:hover:border-[#c9a227] p-2 text-center active:scale-[0.98] transition cursor-pointer group"
+                            className="rounded-xl border border-[#D9B8A7]/70 dark:border-[#6D5145]/70 bg-gradient-to-b from-white to-[#F4EDE5] dark:from-[#29211F] dark:to-[#1C1716] hover:border-[#B88952] p-2 text-center active:scale-[0.98] transition cursor-pointer group"
                           >
                             <PresetThumbnail presetKey={key} />
-                            <div className="mt-1 text-[11px] font-semibold text-stone-800 dark:text-stone-200 leading-tight">
+                            <div className="mt-1 text-[11px] font-semibold text-[#171515] dark:text-[#F4EDE5] leading-tight">
                               {loc.title}
                             </div>
                             {loc.subtitle && (
-                              <div className="text-[10px] text-stone-500 dark:text-stone-400">{loc.subtitle}</div>
+                              <div className="text-[10px] text-[#6D5145] dark:text-[#D9B8A7]/75">{loc.subtitle}</div>
                             )}
                           </button>
                         );
@@ -1628,7 +1646,7 @@ export function Seating() {
                 </div>
 
                 <div>
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500 mb-2.5">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[#6D5145] dark:text-[#D9B8A7] mb-2.5">
                     {t('seating.others')}
                   </h2>
                   <div className="grid grid-cols-3 gap-2">
@@ -1651,10 +1669,10 @@ export function Seating() {
                               setDropPreview(null);
                             }}
                             onClick={() => addPresetAt(key)}
-                            className="rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50/70 dark:bg-stone-900/50 hover:border-[#0d7377] dark:hover:border-[#c9a227] p-2 text-center active:scale-[0.98] transition cursor-pointer"
+                            className="rounded-xl border border-[#D9B8A7]/70 dark:border-[#6D5145]/70 bg-gradient-to-b from-white to-[#F4EDE5] dark:from-[#29211F] dark:to-[#1C1716] hover:border-[#B88952] p-2 text-center active:scale-[0.98] transition cursor-pointer"
                           >
                             <PresetThumbnail presetKey={key} />
-                            <div className="mt-1 text-[11px] font-semibold text-stone-800 dark:text-stone-200 leading-tight">
+                            <div className="mt-1 text-[11px] font-semibold text-[#171515] dark:text-[#F4EDE5] leading-tight">
                               {loc.title}
                             </div>
                           </button>
@@ -1665,12 +1683,12 @@ export function Seating() {
               </div>
             ) : (
               <div className="p-4 space-y-4">
-                <div className="rounded-xl border border-[#c9a227]/40 bg-amber-50/60 dark:bg-amber-950/20 p-3.5 space-y-2.5">
-                  <div className="flex items-center gap-2 text-xs font-bold text-[#8b6b10] dark:text-[#e8d48b]">
-                    <Layers className="h-4 w-4" aria-hidden="true" />
+                <div className="rounded-xl border border-[#B88952]/45 bg-gradient-to-br from-[#FAF3E8] to-[#F1DFC6] dark:from-[#32261C] dark:to-[#221A15] p-3.5 space-y-2.5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#8F6534] dark:text-[#D9B8A7]">
+                    <Layers className="h-4 w-4 text-[#B88952]" aria-hidden="true" />
                     {t('seating.layoutTitle')}
                   </div>
-                  <p className="text-xs text-stone-600 dark:text-stone-400 leading-relaxed">
+                  <p className="text-xs text-[#6D5145] dark:text-[#D9B8A7]/80 leading-relaxed">
                     {t('seating.layoutDesc')}
                   </p>
                   <button
@@ -1684,27 +1702,27 @@ export function Seating() {
 
                 <div className="space-y-2.5">
                   <label className="flex items-center justify-between gap-2 text-sm cursor-pointer">
-                    <span className="inline-flex items-center gap-2 text-stone-700 dark:text-stone-300">
-                      <Grid3X3 className="h-4 w-4 text-stone-400" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-2 text-[#171515] dark:text-[#F4EDE5]">
+                      <Grid3X3 className="h-4 w-4 text-[#B88952]" aria-hidden="true" />
                       {t('seating.showGrid')}
                     </span>
                     <input
                       type="checkbox"
                       checked={showGrid}
                       onChange={(e) => setShowGrid(e.target.checked)}
-                      className="h-4 w-4 accent-[#0d7377]"
+                      className="h-4 w-4 accent-[#B88952]"
                     />
                   </label>
                   <label className="flex items-center justify-between gap-2 text-sm cursor-pointer">
-                    <span className="inline-flex items-center gap-2 text-stone-700 dark:text-stone-300">
-                      <Users className="h-4 w-4 text-stone-400" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-2 text-[#171515] dark:text-[#F4EDE5]">
+                      <Users className="h-4 w-4 text-[#B88952]" aria-hidden="true" />
                       {t('seating.showInitials')}
                     </span>
                     <input
                       type="checkbox"
                       checked={showSeatInitials}
                       onChange={(e) => setShowSeatInitials(e.target.checked)}
-                      className="h-4 w-4 accent-[#0d7377]"
+                      className="h-4 w-4 accent-[#B88952]"
                     />
                   </label>
                   <button
@@ -1720,21 +1738,21 @@ export function Seating() {
             )}
           </div>
 
-          {/* Bottom-Right Selected Table / Element Card matching Screenshot */}
-          <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] p-4 space-y-4 shadow-2xs">
+          {/* Selected Table / Element Inspector */}
+          <div className="acm-card p-4 space-y-4">
             {!selectedTable ? (
-              <div className="py-6 text-center space-y-2 text-stone-500">
-                <Users className="h-7 w-7 mx-auto opacity-40" aria-hidden="true" />
+              <div className="py-6 text-center space-y-2 text-[#6D5145] dark:text-[#D9B8A7]/75">
+                <Users className="h-7 w-7 mx-auto opacity-45 text-[#B88952]" aria-hidden="true" />
                 <p className="text-xs">
                   {t('seating.emptyInspector')}
                 </p>
               </div>
             ) : (
               <>
-                <div className="flex items-start justify-between gap-2 border-b border-stone-100 dark:border-stone-800 pb-3">
+                <div className="flex items-start justify-between gap-2 border-b border-[#D9B8A7]/40 dark:border-[#6D5145]/40 pb-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-sm font-bold text-stone-900 dark:text-stone-100 truncate">
+                      <span className="font-luxury-title text-sm font-bold text-[#171515] dark:text-[#F4EDE5] truncate">
                         {t('seating.selectedTable')}
                       </span>
                       {selectedTable.locked && (
@@ -1744,7 +1762,7 @@ export function Seating() {
                         </span>
                       )}
                     </div>
-                    <div className="text-xs text-stone-500 dark:text-stone-400">
+                    <div className="text-xs text-[#6D5145] dark:text-[#D9B8A7]/75">
                       {translateShapeLabel(selectedTable.shape, selectedTable.capacity, lang)}
                     </div>
                   </div>
@@ -1758,7 +1776,7 @@ export function Seating() {
                       className={`btn-icon !p-1.5 border transition ${
                         selectedTable.locked
                           ? 'border-amber-400 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
-                          : 'border-stone-200 dark:border-stone-700 hover:border-amber-500'
+                          : 'border-[#D9B8A7]/80 dark:border-[#6D5145]/75 hover:border-[#B88952]'
                       }`}
                     >
                       {selectedTable.locked ? (
@@ -1776,7 +1794,7 @@ export function Seating() {
                       }}
                       title={t('seating.rotateLeft')}
                       aria-label={t('seating.rotateLeft')}
-                      className="btn-icon !p-1.5 border border-stone-200 dark:border-stone-700 hover:border-[#0d7377] disabled:opacity-35 disabled:cursor-not-allowed"
+                      className="btn-icon !p-1.5 border border-[#D9B8A7]/80 dark:border-[#6D5145]/75 hover:border-[#B88952] disabled:opacity-35 disabled:cursor-not-allowed"
                     >
                       <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -1789,7 +1807,7 @@ export function Seating() {
                       }}
                       title={t('seating.rotateRight')}
                       aria-label={t('seating.rotateRight')}
-                      className="btn-icon !p-1.5 border border-stone-200 dark:border-stone-700 hover:border-[#0d7377] disabled:opacity-35 disabled:cursor-not-allowed"
+                      className="btn-icon !p-1.5 border border-[#D9B8A7]/80 dark:border-[#6D5145]/75 hover:border-[#B88952] disabled:opacity-35 disabled:cursor-not-allowed"
                     >
                       <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -1832,11 +1850,11 @@ export function Seating() {
                 {/* Rotation slider + quick angle control for ALL elements */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-stone-600 dark:text-stone-400">
+                    <span className="text-xs font-medium text-[#6D5145] dark:text-[#D9B8A7]">
                       {t('seating.rotationAngle')}
                     </span>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono-code text-xs font-bold text-stone-800 dark:text-stone-200">
+                      <span className="font-mono-code text-xs font-bold text-[#171515] dark:text-[#F4EDE5]">
                         {selectedTable.rotation || 0}°
                       </span>
                       <button
@@ -1846,7 +1864,7 @@ export function Seating() {
                           pushUndoSnapshot(selectedTable);
                           upsertTable({ ...selectedTable, rotation: 0 });
                         }}
-                        className="rounded-md border border-stone-200 dark:border-stone-700 px-1.5 py-0.5 text-[10px] font-semibold hover:border-[#0d7377] disabled:opacity-35 cursor-pointer"
+                        className="rounded-md border border-[#D9B8A7]/80 dark:border-[#6D5145]/75 px-1.5 py-0.5 text-[10px] font-semibold hover:border-[#B88952] disabled:opacity-35 cursor-pointer"
                       >
                         {t('seating.resetRotation')}
                       </button>
@@ -1863,14 +1881,14 @@ export function Seating() {
                       const next = Number(e.target.value);
                       upsertTable({ ...selectedTable, rotation: next });
                     }}
-                    className="w-full accent-[#0d7377] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="w-full accent-[#B88952] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     aria-label={t('seating.rotationAngle')}
                   />
                 </div>
 
                 {/* Nom de la table */}
                 <div className="flex items-center justify-between gap-3">
-                  <label htmlFor="table-name-input" className="text-xs font-medium text-stone-600 dark:text-stone-400">
+                  <label htmlFor="table-name-input" className="text-xs font-medium text-[#6D5145] dark:text-[#D9B8A7]">
                     {t('seating.elementName')}
                   </label>
                   <input
@@ -1885,7 +1903,7 @@ export function Seating() {
                         handleCommitRename();
                       }
                     }}
-                    className="w-40 min-h-[36px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-xs font-semibold text-stone-900 dark:text-stone-100"
+                    className="acm-input !w-40 !min-h-[36px] !px-3 text-xs font-semibold"
                   />
                 </div>
 
@@ -1893,8 +1911,8 @@ export function Seating() {
                   <>
                     {/* Nombre de places (- 10 +) */}
                     <div className="flex items-center justify-between gap-3">
-                      <span className="text-xs font-medium text-stone-600 dark:text-stone-400">{t('seating.seatCount')}</span>
-                      <div className="inline-flex items-center rounded-xl border border-stone-200 dark:border-stone-700 overflow-hidden">
+                      <span className="text-xs font-medium text-[#6D5145] dark:text-[#D9B8A7]">{t('seating.seatCount')}</span>
+                      <div className="inline-flex items-center rounded-xl border border-[#D9B8A7]/80 dark:border-[#6D5145]/75 overflow-hidden">
                         <button
                           type="button"
                           onClick={() => {
@@ -1903,7 +1921,7 @@ export function Seating() {
                             upsertTable({ ...selectedTable, capacity: next });
                           }}
                           aria-label="-1"
-                          className="h-9 w-9 flex items-center justify-center hover:bg-stone-100 dark:hover:bg-stone-800 text-sm font-bold cursor-pointer"
+                          className="h-9 w-9 flex items-center justify-center hover:bg-[#D9B8A7]/20 dark:hover:bg-[#6D5145]/25 text-sm font-bold cursor-pointer"
                         >
                           −
                         </button>
@@ -1918,7 +1936,7 @@ export function Seating() {
                             upsertTable({ ...selectedTable, capacity: next });
                           }}
                           aria-label="+1"
-                          className="h-9 w-9 flex items-center justify-center hover:bg-stone-100 dark:hover:bg-stone-800 text-sm font-bold cursor-pointer"
+                          className="h-9 w-9 flex items-center justify-center hover:bg-[#D9B8A7]/20 dark:hover:bg-[#6D5145]/25 text-sm font-bold cursor-pointer"
                         >
                           +
                         </button>
@@ -1927,7 +1945,7 @@ export function Seating() {
 
                     {/* Couleur / Style Swatches */}
                     <div className="flex items-center justify-between gap-3">
-                      <span className="text-xs font-medium text-stone-600 dark:text-stone-400">{t('seating.colorStyle')}</span>
+                      <span className="text-xs font-medium text-[#6D5145] dark:text-[#D9B8A7]">{t('seating.colorStyle')}</span>
                       <div className="flex items-center gap-2">
                         {COLOR_SWATCHES.map((sw) => {
                           const active = (selectedTable.color || '#f5efe6').toLowerCase() === sw.hex;
@@ -1946,8 +1964,8 @@ export function Seating() {
                               style={{ backgroundColor: sw.hex }}
                               className={`h-7 w-7 rounded-full border-2 transition cursor-pointer ${
                                 active
-                                  ? 'ring-2 ring-[#0d7377] ring-offset-2 border-white dark:ring-offset-[#1b1916]'
-                                  : 'border-stone-300 dark:border-stone-600'
+                                  ? 'ring-2 ring-[#B88952] ring-offset-2 border-white dark:ring-offset-[#171515]'
+                                  : 'border-[#D9B8A7] dark:border-[#6D5145]'
                               }`}
                             />
                           );
@@ -1956,15 +1974,15 @@ export function Seating() {
                     </div>
 
                     {/* Assign guest */}
-                    <div className="pt-2 border-t border-stone-100 dark:border-stone-800 space-y-2">
-                      <label className="block text-xs font-semibold text-stone-600 dark:text-stone-400">
+                    <div className="pt-2 border-t border-[#D9B8A7]/40 dark:border-[#6D5145]/40 space-y-2">
+                      <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7]">
                         {t('seating.assignGuest')}
                       </label>
                       <div className="flex gap-2">
                         <select
                           value={assignGuestId}
                           onChange={(e) => setAssignGuestId(e.target.value)}
-                          className="flex-1 min-h-[38px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-2.5 text-xs"
+                          className="acm-select flex-1 !min-h-[38px] !px-2.5 text-xs"
                         >
                           <option value="">{t('seating.chooseGuest')}</option>
                           {unassignedGuests.map((g) => (
@@ -1986,15 +2004,15 @@ export function Seating() {
 
                     {/* Occupants */}
                     <div>
-                      <div className="text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1.5">
+                      <div className="text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1.5">
                         {t('seating.occupants', {
                           used: seatSlotsForGuests(guests.filter((g) => g.table === selectedTable.name)).length,
                           cap: selectedTable.capacity,
                         })}
                       </div>
-                      <div className="divide-y divide-stone-100 dark:divide-stone-800 max-h-40 overflow-y-auto">
+                      <div className="divide-y divide-[#D9B8A7]/35 dark:divide-[#6D5145]/35 max-h-40 overflow-y-auto">
                         {guests.filter((g) => g.table === selectedTable.name).length === 0 ? (
-                          <p className="text-xs italic text-stone-400 py-1.5">{t('seating.noOccupant')}</p>
+                          <p className="text-xs italic text-[#6D5145]/60 py-1.5">{t('seating.noOccupant')}</p>
                         ) : (
                           guests
                             .filter((g) => g.table === selectedTable.name)

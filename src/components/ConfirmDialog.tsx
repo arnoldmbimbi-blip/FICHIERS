@@ -41,23 +41,23 @@ export function ConfirmDialog() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={{ duration: 0.18, ease: 'easeOut' }}
-            className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1b1916] border border-stone-200 dark:border-stone-800 p-6 shadow-2xl"
+            className="w-full max-w-md acm-modal p-6"
           >
             <div className="flex items-start gap-3.5">
               <div
                 className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                   confirmState.danger
-                    ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
-                    : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                    ? 'bg-gradient-to-br from-red-100 to-red-200/70 text-red-700 dark:from-red-950/75 dark:to-red-900/40 dark:text-red-300'
+                    : 'bg-gradient-to-br from-[#F4EDE5] to-[#D9B8A7]/70 text-[#A66E4F] dark:from-[#3B2C27] dark:to-[#29211F] dark:text-[#D9B8A7]'
                 }`}
               >
                 <AlertTriangle className="h-5 w-5" aria-hidden="true" />
               </div>
               <div className="flex-1">
-                <h2 id="confirm-dialog-title" className="text-base font-bold text-stone-900 dark:text-stone-100">
+                <h2 id="confirm-dialog-title" className="font-luxury-title text-base font-bold text-[#171515] dark:text-[#F4EDE5]">
                   {confirmState.title}
                 </h2>
-                <p className="mt-1.5 text-sm text-stone-600 dark:text-stone-400 leading-relaxed">
+                <p className="mt-1.5 text-sm text-[#6D5145] dark:text-[#D9B8A7]/80 leading-relaxed">
                   {confirmState.message}
                 </p>
               </div>

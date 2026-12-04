@@ -4,6 +4,7 @@ import QRCode from 'qrcode';
 import { doc, getDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { CheckCircle2, Clock, FileDown, HelpCircle, Lock, Phone, Send, ShieldAlert, XCircle } from 'lucide-react';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
+import { PageScreenSkeleton } from '../components/SkeletonLoader';
 import { useLanguage } from '../context/LanguageContext';
 import { db, sha256Digits } from '../firebase';
 import {
@@ -248,27 +249,25 @@ export function PublicRSVP({ inviteCode }: { inviteCode: string }) {
   };
 
   if (loading) {
-    return (
-      <div className="min-h-dvh flex items-center justify-center bg-[#f7f4ee] dark:bg-[#11100e] p-6">
-        <div className="h-9 w-9 rounded-full border-3 border-stone-300 border-t-[#c9a227] animate-spin" />
-      </div>
-    );
+    return <PageScreenSkeleton />;
   }
 
   if (!invite) {
     return (
-      <div className="min-h-dvh flex items-center justify-center bg-[#f7f4ee] dark:bg-[#11100e] p-6 relative">
+      <div className="min-h-dvh flex items-center justify-center acm-canvas text-[#171515] dark:text-[#F4EDE5] p-6 relative">
         <div className="absolute top-4 right-4">
           <LanguageSwitcher />
         </div>
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          className="max-w-md w-full rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] p-8 text-center shadow-xl space-y-3"
+          className="max-w-md w-full acm-modal p-8 text-center space-y-3"
         >
-          <HelpCircle className="h-10 w-10 mx-auto text-[#c9a227]" aria-hidden="true" />
-          <h1 className="font-serif-display text-xl font-bold">{t('pub.notFoundTitle')}</h1>
-          <p className="text-sm text-stone-600 dark:text-stone-400">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#B88952]/15 text-[#B88952]">
+            <HelpCircle className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h1 className="font-luxury-title text-xl font-bold">{t('pub.notFoundTitle')}</h1>
+          <p className="text-sm text-[#6D5145] dark:text-[#D9B8A7]/80">
             {t('pub.notFoundMsg', { code: normalizedCode })}
           </p>
         </motion.div>
@@ -279,30 +278,30 @@ export function PublicRSVP({ inviteCode }: { inviteCode: string }) {
   // State: 12h after the event date -> Invitation disappears completely and displays "ÉVÉNEMENT EXPIRÉ"
   if (eventExpired) {
     return (
-      <div className="min-h-dvh bg-[#f7f4ee] dark:bg-[#11100e] text-stone-900 dark:text-stone-100 flex items-center justify-center p-4 sm:p-6 relative">
+      <div className="min-h-dvh acm-canvas text-[#171515] dark:text-[#F4EDE5] flex items-center justify-center p-4 sm:p-6 relative">
         <div className="absolute top-4 right-4">
           <LanguageSwitcher />
         </div>
         <motion.main
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          className="w-full max-w-md rounded-2xl border border-red-200 dark:border-red-900 bg-white dark:bg-[#1b1916] p-7 text-center shadow-2xl space-y-4"
+          className="w-full max-w-md acm-modal !border-red-200 dark:!border-red-900 p-7 text-center space-y-4"
         >
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-red-100 to-red-200/70 dark:from-red-950/75 dark:to-red-900/40 text-red-700 dark:text-red-300">
             <Clock className="h-7 w-7" aria-hidden="true" />
           </div>
           <div className="space-y-2">
-            <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400">
+            <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#6D5145] dark:text-[#D9B8A7]">
               {eventInfo?.coupleNames || 'Jennifer & Arnold'}
             </div>
-            <h1 className="font-serif-display text-2xl font-bold tracking-wide text-red-700 dark:text-red-400">
+            <h1 className="font-luxury-title text-2xl font-bold tracking-wide text-red-700 dark:text-red-400">
               {t('pub.eventExpiredTitle')}
             </h1>
-            <p className="text-sm text-stone-600 dark:text-stone-400 leading-relaxed">
+            <p className="text-sm text-[#6D5145] dark:text-[#D9B8A7]/80 leading-relaxed">
               {t('pub.eventExpiredDesc', { expDate: eventExpLabel })}
             </p>
           </div>
-          <div className="rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900 p-3.5 text-xs text-stone-500 dark:text-stone-400 flex items-center justify-center gap-2">
+          <div className="rounded-xl border border-[#D9B8A7]/60 dark:border-[#6D5145]/50 bg-[#F4EDE5]/60 dark:bg-[#171515]/70 p-3.5 text-xs text-[#6D5145] dark:text-[#D9B8A7] flex items-center justify-center gap-2">
             <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{t('pub.eventExpiredLocked')}</span>
           </div>
@@ -314,23 +313,23 @@ export function PublicRSVP({ inviteCode }: { inviteCode: string }) {
   // State: No authorized WhatsApp phone registered on the sending list -> Always locked
   if (!invite.phoneHash) {
     return (
-      <div className="min-h-dvh bg-[#f7f4ee] dark:bg-[#11100e] text-stone-900 dark:text-stone-100 flex items-center justify-center p-4 sm:p-6 relative">
+      <div className="min-h-dvh acm-canvas text-[#171515] dark:text-[#F4EDE5] flex items-center justify-center p-4 sm:p-6 relative">
         <div className="absolute top-4 right-4">
           <LanguageSwitcher />
         </div>
         <motion.main
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          className="w-full max-w-md rounded-2xl border border-amber-200 dark:border-amber-900 bg-white dark:bg-[#1b1916] p-7 text-center shadow-2xl space-y-4"
+          className="w-full max-w-md acm-modal !border-[#B88952]/50 p-7 text-center space-y-4"
         >
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#B88952]/15 text-[#B88952]">
             <Lock className="h-7 w-7" aria-hidden="true" />
           </div>
           <div className="space-y-2">
-            <h1 className="font-serif-display text-xl font-bold text-stone-900 dark:text-stone-100">
+            <h1 className="font-luxury-title text-xl font-bold text-[#171515] dark:text-[#F4EDE5]">
               {t('pub.noPhoneTitle')}
             </h1>
-            <p className="text-sm text-stone-600 dark:text-stone-400 leading-relaxed">
+            <p className="text-sm text-[#6D5145] dark:text-[#D9B8A7]/80 leading-relaxed">
               {t('pub.noPhoneDesc', { code: invite.code })}
             </p>
           </div>
@@ -342,7 +341,7 @@ export function PublicRSVP({ inviteCode }: { inviteCode: string }) {
   // State: Already answered/locked, and opened on a device not yet verified -> Anti-transfer WhatsApp Verification Gate
   if (invite.locked && !isPhoneVerified) {
     return (
-      <div className="min-h-dvh bg-[#f7f4ee] dark:bg-[#11100e] text-stone-900 dark:text-stone-100 flex items-center justify-center p-4 sm:p-6 relative">
+      <div className="min-h-dvh acm-canvas text-[#171515] dark:text-[#F4EDE5] flex items-center justify-center p-4 sm:p-6 relative">
         <div className="absolute top-4 right-4">
           <LanguageSwitcher />
         </div>
@@ -350,30 +349,30 @@ export function PublicRSVP({ inviteCode }: { inviteCode: string }) {
           initial={{ opacity: 0, y: 12, scale: 0.99 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.22 }}
-          className="w-full max-w-md rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] p-6 sm:p-8 shadow-2xl space-y-5"
+          className="w-full max-w-md acm-modal p-6 sm:p-8 space-y-5"
         >
           <div className="text-center space-y-2">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-[#9c7914] dark:text-[#e8d48b]">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl acm-gold-gradient text-[#171515] shadow-md">
               <Lock className="h-7 w-7" aria-hidden="true" />
             </div>
-            <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#7d0a0a] dark:text-[#e8d48b]">
+            <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#B88952] dark:text-[#D9B8A7]">
               {eventInfo?.coupleNames || 'Jennifer & Arnold'} · {invite.code}
             </div>
-            <h1 className="font-serif-display text-xl font-bold text-stone-900 dark:text-stone-100">
+            <h1 className="font-luxury-title text-xl font-bold text-[#171515] dark:text-[#F4EDE5]">
               {t('pub.waGateTitle')}
             </h1>
-            <p className="text-xs sm:text-sm text-stone-600 dark:text-stone-400 leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#6D5145] dark:text-[#D9B8A7]/80 leading-relaxed">
               {t('pub.waGateDesc')}
             </p>
           </div>
 
           <form onSubmit={handleVerifyPhone} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1.5">
+              <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1.5">
                 {t('pub.waGateLabel')}
               </label>
               <div className="relative">
-                <Phone className="h-4 w-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                <Phone className="h-4 w-4 text-[#B88952] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
                   type="tel"
                   required
@@ -383,10 +382,10 @@ export function PublicRSVP({ inviteCode }: { inviteCode: string }) {
                     if (gateError) setGateError('');
                   }}
                   placeholder="+243..."
-                  className="w-full min-h-[44px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 pl-9 pr-3 text-sm"
+                  className="acm-input !pl-9"
                 />
               </div>
-              <p className="mt-1.5 text-[11px] text-stone-500 dark:text-stone-400">
+              <p className="mt-1.5 text-[11px] text-[#6D5145] dark:text-[#D9B8A7]/75">
                 {t('pub.waGateNote')}
               </p>
             </div>
@@ -415,10 +414,10 @@ export function PublicRSVP({ inviteCode }: { inviteCode: string }) {
     );
   }
 
-  // State: Confirmed OUI -> Invitation & QR unlocked until 12h after the event date
+  // State: Confirmed OUI -> Invitation & QR unlocked until 12h after the event date (InvitationSheet kept strictly intact)
   if (invite.locked && invite.rsvp === 'Oui') {
     return (
-      <div className="min-h-dvh bg-[#f4efe6] dark:bg-[#11100e] text-stone-900 dark:text-stone-100 py-6 px-3 sm:px-6 print:bg-white print:p-0">
+      <div className="min-h-dvh acm-canvas text-[#171515] dark:text-[#F4EDE5] py-6 px-3 sm:px-6 print:bg-white print:p-0">
         <div className="mx-auto max-w-xl space-y-5 print:max-w-none">
           <div className="no-print flex justify-end">
             <LanguageSwitcher />
@@ -429,24 +428,24 @@ export function PublicRSVP({ inviteCode }: { inviteCode: string }) {
             initial={{ opacity: 0, y: 12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: 0.25, ease: 'easeOut' }}
-            className="no-print rounded-2xl border border-emerald-200 dark:border-emerald-900 bg-white dark:bg-[#1b1916] p-5 shadow-lg space-y-4"
+            className="no-print acm-modal !border-emerald-300/70 dark:!border-emerald-900 p-5 space-y-4"
           >
             <div className="flex items-start gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-100 to-emerald-200/70 dark:from-emerald-950/75 dark:to-emerald-900/40 text-emerald-700 dark:text-emerald-300">
                 <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
               </div>
               <div className="min-w-0">
-                <h1 className="font-serif-display text-lg sm:text-xl font-bold text-stone-900 dark:text-stone-100">
+                <h1 className="font-luxury-title text-lg sm:text-xl font-bold text-[#171515] dark:text-[#F4EDE5]">
                   {t('pub.confirmedTitle')}
                 </h1>
-                <p className="text-xs sm:text-sm text-stone-600 dark:text-stone-400 mt-0.5">
+                <p className="text-xs sm:text-sm text-[#6D5145] dark:text-[#D9B8A7] mt-0.5">
                   {t('pub.confirmedDesc', { name: invite.name, code: invite.code })}
                 </p>
                 <p className="text-[11px] text-emerald-700 dark:text-emerald-300 font-medium mt-1">
                   {t('pub.validUntilNote', { expDate: eventExpLabel })}
                 </p>
                 {invite.message && (
-                  <p className="mt-2 rounded-xl bg-stone-50 dark:bg-stone-900 px-3 py-2 text-xs italic text-stone-600 dark:text-stone-300 border border-stone-200 dark:border-stone-800">
+                  <p className="mt-2 rounded-xl bg-[#F4EDE5]/70 dark:bg-[#171515]/70 px-3 py-2 text-xs italic text-[#6D5145] dark:text-[#D9B8A7] border border-[#D9B8A7]/50 dark:border-[#6D5145]/45">
                     « {invite.message} »
                   </p>
                 )}
@@ -496,21 +495,21 @@ export function PublicRSVP({ inviteCode }: { inviteCode: string }) {
   // State: Confirmed NON -> Strict lock: NO part of the invitation or QR is accessible
   if (invite.locked && invite.rsvp !== 'Oui') {
     return (
-      <div className="min-h-dvh bg-[#f7f4ee] dark:bg-[#11100e] text-stone-900 dark:text-stone-100 flex items-center justify-center p-4 sm:p-6 relative">
+      <div className="min-h-dvh acm-canvas text-[#171515] dark:text-[#F4EDE5] flex items-center justify-center p-4 sm:p-6 relative">
         <div className="absolute top-4 right-4">
           <LanguageSwitcher />
         </div>
         <motion.main
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          className="w-full max-w-md rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] p-7 text-center shadow-2xl space-y-4"
+          className="w-full max-w-md acm-modal p-7 text-center space-y-4"
         >
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-red-100 to-red-200/70 dark:from-red-950/75 dark:to-red-900/40 text-red-700 dark:text-red-300">
             <XCircle className="h-7 w-7" aria-hidden="true" />
           </div>
           <div className="space-y-1.5">
-            <h1 className="font-serif-display text-xl font-bold">{t('pub.declinedTitle')}</h1>
-            <p className="text-sm text-stone-600 dark:text-stone-400">
+            <h1 className="font-luxury-title text-xl font-bold">{t('pub.declinedTitle')}</h1>
+            <p className="text-sm text-[#6D5145] dark:text-[#D9B8A7]/80">
               {t('pub.declinedDesc', {
                 name: invite.name,
                 code: invite.code,
@@ -519,12 +518,12 @@ export function PublicRSVP({ inviteCode }: { inviteCode: string }) {
             </p>
           </div>
           {invite.message && (
-            <p className="rounded-xl bg-stone-50 dark:bg-stone-900 p-3 text-xs italic text-stone-700 dark:text-stone-300 border border-stone-200 dark:border-stone-800">
+            <p className="rounded-xl bg-[#F4EDE5]/70 dark:bg-[#171515]/70 p-3 text-xs italic text-[#6D5145] dark:text-[#D9B8A7] border border-[#D9B8A7]/50 dark:border-[#6D5145]/45">
               « {invite.message} »
             </p>
           )}
-          <div className="rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900/70 p-3.5 text-xs text-stone-500 dark:text-stone-400 flex items-center justify-center gap-2">
-            <Lock className="h-4 w-4 shrink-0 text-stone-400" aria-hidden="true" />
+          <div className="rounded-xl border border-[#D9B8A7]/50 dark:border-[#6D5145]/50 bg-[#F4EDE5]/60 dark:bg-[#171515]/70 p-3.5 text-xs text-[#6D5145] dark:text-[#D9B8A7] flex items-center justify-center gap-2">
+            <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{t('pub.declinedLocked')}</span>
           </div>
         </motion.main>
@@ -535,27 +534,27 @@ export function PublicRSVP({ inviteCode }: { inviteCode: string }) {
   // State: Expired (2 days before wedding) before confirmation -> Strict lock, no invitation details shown
   if (linkExpired) {
     return (
-      <div className="min-h-dvh bg-[#f7f4ee] dark:bg-[#11100e] text-stone-900 dark:text-stone-100 flex items-center justify-center p-4 sm:p-6 relative">
+      <div className="min-h-dvh acm-canvas text-[#171515] dark:text-[#F4EDE5] flex items-center justify-center p-4 sm:p-6 relative">
         <div className="absolute top-4 right-4">
           <LanguageSwitcher />
         </div>
         <motion.main
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          className="w-full max-w-md rounded-2xl border border-red-200 dark:border-red-900 bg-white dark:bg-[#1b1916] p-7 text-center shadow-2xl space-y-4"
+          className="w-full max-w-md acm-modal !border-red-200 dark:!border-red-900 p-7 text-center space-y-4"
         >
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-red-50 to-red-100 dark:from-red-950/75 dark:to-red-900/40 text-red-700 dark:text-red-300">
             <Clock className="h-7 w-7" aria-hidden="true" />
           </div>
           <div className="space-y-2">
-            <h1 className="font-serif-display text-xl font-bold text-stone-900 dark:text-stone-100">
+            <h1 className="font-luxury-title text-xl font-bold text-[#171515] dark:text-[#F4EDE5]">
               {t('pub.expiredTitle')}
             </h1>
-            <p className="text-sm text-stone-600 dark:text-stone-400 leading-relaxed">
+            <p className="text-sm text-[#6D5145] dark:text-[#D9B8A7]/80 leading-relaxed">
               {t('pub.expiredDesc', { name: invite.name, code: invite.code, deadline: deadlineLabel })}
             </p>
           </div>
-          <div className="rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900 p-3.5 text-xs text-stone-500 dark:text-stone-400 flex items-center justify-center gap-2">
+          <div className="rounded-xl border border-[#D9B8A7]/50 dark:border-[#6D5145]/50 bg-[#F4EDE5]/60 dark:bg-[#171515]/70 p-3.5 text-xs text-[#6D5145] dark:text-[#D9B8A7] flex items-center justify-center gap-2">
             <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{t('pub.expiredLocked')}</span>
           </div>
@@ -566,7 +565,7 @@ export function PublicRSVP({ inviteCode }: { inviteCode: string }) {
 
   // State: Unanswered & active -> Confirmation de présence form with WhatsApp verification, OUI/NON buttons, message field & Envoyer button
   return (
-    <div className="min-h-dvh bg-[#f7f4ee] dark:bg-[#11100e] text-stone-900 dark:text-stone-100 flex items-center justify-center p-4 sm:p-6 relative">
+    <div className="min-h-dvh acm-canvas text-[#171515] dark:text-[#F4EDE5] flex items-center justify-center p-4 sm:p-6 relative">
       <div className="absolute top-4 right-4">
         <LanguageSwitcher />
       </div>
@@ -574,42 +573,46 @@ export function PublicRSVP({ inviteCode }: { inviteCode: string }) {
         initial={{ opacity: 0, y: 12, scale: 0.99 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.22 }}
-        className="w-full max-w-lg rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] p-6 sm:p-8 shadow-2xl space-y-6"
+        className="w-full max-w-lg acm-modal p-6 sm:p-8 space-y-6"
       >
         <div className="text-center space-y-2">
-          <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#7d0a0a] dark:text-[#e8d48b]">
+          <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#B88952] dark:text-[#D9B8A7]">
             {t('pub.formHeader', { code: invite.code })}
           </div>
-          <h1 className="font-script text-4xl sm:text-5xl text-stone-900 dark:text-stone-100">
+          <h1 className="font-script text-4xl sm:text-5xl text-[#171515] dark:text-[#F4EDE5]">
             {eventInfo?.coupleNames || 'Jennifer & Arnold'}
           </h1>
-          <p className="text-xs text-stone-500 dark:text-stone-400">
+          <p className="text-xs text-[#6D5145] dark:text-[#D9B8A7]/80">
             {t('pub.deadlineInfo', { deadline: deadlineLabel })}
           </p>
         </div>
 
         {/* Locked notice: QR & entire invitation locked until OUI */}
-        <div className="rounded-xl border border-amber-200 dark:border-amber-900/70 bg-amber-50/80 dark:bg-amber-950/30 p-3.5 flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200">
-          <Lock className="h-4 w-4 shrink-0 mt-0.5 text-amber-700 dark:text-amber-300" aria-hidden="true" />
+        <div className="rounded-xl border border-[#B88952]/40 bg-[#B88952]/10 p-3.5 flex items-start gap-2.5 text-xs text-[#6D5145] dark:text-[#F4EDE5]">
+          <Lock className="h-4 w-4 shrink-0 mt-0.5 text-[#B88952]" aria-hidden="true" />
           <span>{t('pub.lockedNotice')}</span>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-stone-500 mb-1">{t('pub.guestLabel')}</label>
+            <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">
+              {t('pub.guestLabel')}
+            </label>
             <input
               type="text"
               value={invite.name}
               disabled
-              className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-100 dark:bg-stone-800 px-3 text-sm font-semibold opacity-85"
+              className="acm-input font-semibold opacity-85 bg-[#F4EDE5]/70 dark:bg-[#29211F]"
             />
           </div>
 
           {!isPhoneVerified && (
             <div>
-              <label className="block text-xs font-semibold text-stone-500 mb-1">{t('pub.phoneVerify')}</label>
+              <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">
+                {t('pub.phoneVerify')}
+              </label>
               <div className="relative">
-                <Phone className="h-4 w-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                <Phone className="h-4 w-4 text-[#B88952] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
                   type="tel"
                   required
@@ -619,15 +622,17 @@ export function PublicRSVP({ inviteCode }: { inviteCode: string }) {
                     if (errorMsg) setErrorMsg('');
                   }}
                   placeholder="+243..."
-                  className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 pl-9 pr-3 text-sm"
+                  className="acm-input !pl-9"
                 />
               </div>
-              <p className="mt-1 text-[11px] text-stone-500 dark:text-stone-400">{t('pub.waGateNote')}</p>
+              <p className="mt-1 text-[11px] text-[#6D5145] dark:text-[#D9B8A7]/75">{t('pub.waGateNote')}</p>
             </div>
           )}
 
           <div>
-            <span className="block text-xs font-semibold text-stone-500 mb-2">{t('pub.presenceLabel')}</span>
+            <span className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-2">
+              {t('pub.presenceLabel')}
+            </span>
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
@@ -635,8 +640,8 @@ export function PublicRSVP({ inviteCode }: { inviteCode: string }) {
                 aria-pressed={answer === 'Oui'}
                 className={`min-h-[48px] rounded-xl border-2 font-bold text-sm transition-all active:scale-[0.98] cursor-pointer ${
                   answer === 'Oui'
-                    ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 shadow-xs'
-                    : 'border-stone-200 dark:border-stone-700 hover:border-emerald-300'
+                    ? 'border-emerald-600 bg-gradient-to-b from-emerald-50 to-emerald-100/80 dark:from-emerald-950/70 dark:to-emerald-950/35 text-emerald-800 dark:text-emerald-300 shadow-xs'
+                    : 'border-[#D9B8A7]/80 dark:border-[#6D5145]/75 bg-gradient-to-b from-white to-[#F4EDE5] dark:from-[#29211F] dark:to-[#1C1716] hover:border-emerald-500'
                 }`}
               >
                 {t('pub.yesBtn')}
@@ -647,8 +652,8 @@ export function PublicRSVP({ inviteCode }: { inviteCode: string }) {
                 aria-pressed={answer === 'Non'}
                 className={`min-h-[48px] rounded-xl border-2 font-bold text-sm transition-all active:scale-[0.98] cursor-pointer ${
                   answer === 'Non'
-                    ? 'border-red-600 bg-red-50 dark:bg-red-950/50 text-red-800 dark:text-red-300 shadow-xs'
-                    : 'border-stone-200 dark:border-stone-700 hover:border-red-300'
+                    ? 'border-red-600 bg-gradient-to-b from-red-50 to-red-100/80 dark:from-red-950/70 dark:to-red-950/35 text-red-800 dark:text-red-300 shadow-xs'
+                    : 'border-[#D9B8A7]/80 dark:border-[#6D5145]/75 bg-gradient-to-b from-white to-[#F4EDE5] dark:from-[#29211F] dark:to-[#1C1716] hover:border-red-500'
                 }`}
               >
                 {t('pub.noBtn')}
@@ -657,14 +662,16 @@ export function PublicRSVP({ inviteCode }: { inviteCode: string }) {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-stone-500 mb-1">{t('pub.messageLabel')}</label>
+            <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">
+              {t('pub.messageLabel')}
+            </label>
             <textarea
               rows={3}
               maxLength={450}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder={t('pub.messagePlaceholder')}
-              className="w-full rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 p-3 text-sm"
+              className="acm-input !min-h-[88px] py-2.5"
             />
           </div>
 
@@ -686,11 +693,9 @@ export function PublicRSVP({ inviteCode }: { inviteCode: string }) {
             <Send className="h-4 w-4" aria-hidden="true" />
             {submitting ? t('pub.submitting') : t('pub.submitBtn')}
           </button>
-          <p className="text-center text-[11px] text-stone-500">{t('pub.footerNote')}</p>
+          <p className="text-center text-[11px] text-[#6D5145] dark:text-[#D9B8A7]/75">{t('pub.footerNote')}</p>
         </form>
       </motion.main>
     </div>
   );
 }
-
-

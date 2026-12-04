@@ -64,9 +64,9 @@ export function VenueMap({
 
   if (!MAPS_API_KEY) {
     return (
-      <div className="rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900/60 p-5 text-center space-y-3">
-        <MapPin className="h-7 w-7 mx-auto text-[#c9a227]" aria-hidden="true" />
-        <p className="text-sm text-stone-600 dark:text-stone-300">
+      <div className="rounded-xl border border-[#D9B8A7]/60 dark:border-[#6D5145]/60 bg-[#FAF5EF] dark:bg-[#1E1918] p-5 text-center space-y-3">
+        <MapPin className="h-7 w-7 mx-auto text-[#B88952]" aria-hidden="true" />
+        <p className="text-sm text-[#6D5145] dark:text-[#D9B8A7]">
           <strong>{partyPlace}</strong> — {partyAddress}
         </p>
         <a
@@ -84,7 +84,7 @@ export function VenueMap({
 
   return (
     <div className="space-y-3">
-      <div className="h-[280px] sm:h-[320px] w-full rounded-xl overflow-hidden border border-stone-200 dark:border-stone-700 bg-stone-100 dark:bg-stone-900">
+      <div className="h-[280px] sm:h-[320px] w-full rounded-xl overflow-hidden border border-[#D9B8A7]/60 dark:border-[#6D5145]/60 bg-[#F4EDE5] dark:bg-[#171515]">
         <APIProvider apiKey={MAPS_API_KEY} libraries={['marker', 'places']}>
           <GoogleMap
             mapId="DEMO_MAP_ID"
@@ -102,7 +102,7 @@ export function VenueMap({
               title={ceremonyPlace}
               onClick={() => setSelectedPin('ceremony')}
             >
-              <Pin background="#7c2d12" glyphColor="#ffffff" borderColor="#ffffff" />
+              <Pin background="#6D5145" glyphColor="#F4EDE5" borderColor="#FFFFFF" />
             </AdvancedMarker>
 
             <AdvancedMarker
@@ -110,29 +110,29 @@ export function VenueMap({
               title={partyPlace}
               onClick={() => setSelectedPin('party')}
             >
-              <Pin background="#c9a227" glyphColor="#1a1816" borderColor="#1a1816" />
+              <Pin background="#B88952" glyphColor="#171515" borderColor="#171515" />
             </AdvancedMarker>
 
             {selectedPin === 'ceremony' && (
               <InfoWindow position={ceremonyPos} onCloseClick={() => setSelectedPin(null)}>
-                <div className="text-stone-900 max-w-[210px] p-0.5">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
+                <div className="text-[#171515] max-w-[210px] p-0.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#A66E4F]">
                     {t('map.ceremonyBadge')}
                   </div>
                   <div className="font-bold text-sm mt-0.5">{ceremonyPlace}</div>
-                  <div className="text-xs text-stone-600 mt-0.5">{ceremonyAddress}</div>
+                  <div className="text-xs text-[#6D5145] mt-0.5">{ceremonyAddress}</div>
                 </div>
               </InfoWindow>
             )}
 
             {selectedPin === 'party' && (
               <InfoWindow position={partyPos} onCloseClick={() => setSelectedPin(null)}>
-                <div className="text-stone-900 max-w-[210px] p-0.5">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
+                <div className="text-[#171515] max-w-[210px] p-0.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#A66E4F]">
                     {t('map.partyBadge')}
                   </div>
                   <div className="font-bold text-sm mt-0.5">{partyPlace}</div>
-                  <div className="text-xs text-stone-600 mt-0.5">{partyAddress}</div>
+                  <div className="text-xs text-[#6D5145] mt-0.5">{partyAddress}</div>
                 </div>
               </InfoWindow>
             )}
@@ -147,8 +147,8 @@ export function VenueMap({
             onClick={() => setSelectedPin('ceremony')}
             className={`min-h-[36px] rounded-xl px-3 py-1.5 font-semibold border transition-all duration-150 cursor-pointer active:scale-[0.97] ${
               selectedPin === 'ceremony'
-                ? 'bg-stone-900 text-white border-stone-900 dark:bg-[#c9a227] dark:text-stone-950 shadow-xs'
-                : 'border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:border-[#c9a227]'
+                ? 'acm-luxury-gradient text-[#F4EDE5] border-[#B88952]/70 dark:acm-terracotta-gradient dark:text-[#171515] shadow-xs'
+                : 'border-[#D9B8A7]/70 dark:border-[#6D5145]/70 text-[#6D5145] dark:text-[#D9B8A7] hover:border-[#B88952]'
             }`}
           >
             {t('map.ceremonyBtn', { place: ceremonyPlace })}
@@ -158,8 +158,8 @@ export function VenueMap({
             onClick={() => setSelectedPin('party')}
             className={`min-h-[36px] rounded-xl px-3 py-1.5 font-semibold border transition-all duration-150 cursor-pointer active:scale-[0.97] ${
               selectedPin === 'party'
-                ? 'bg-stone-900 text-white border-stone-900 dark:bg-[#c9a227] dark:text-stone-950 shadow-xs'
-                : 'border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:border-[#c9a227]'
+                ? 'acm-luxury-gradient text-[#F4EDE5] border-[#B88952]/70 dark:acm-terracotta-gradient dark:text-[#171515] shadow-xs'
+                : 'border-[#D9B8A7]/70 dark:border-[#6D5145]/70 text-[#6D5145] dark:text-[#D9B8A7] hover:border-[#B88952]'
             }`}
           >
             {t('map.partyBtn', { place: partyPlace })}
@@ -170,7 +170,7 @@ export function VenueMap({
           href={directionsUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 font-semibold text-[#9c7914] dark:text-[#e8d48b] hover:underline"
+          className="inline-flex items-center gap-1.5 font-semibold text-[#A66E4F] dark:text-[#D9B8A7] hover:underline"
         >
           {t('map.directions')}
           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -254,13 +254,13 @@ function AutocompleteInner({ value, placeholder, onSelectPlace, onInputChange }:
           onChange={(e) => handleSearch(e.target.value)}
           onBlur={() => setTimeout(() => setOpen(false), 180)}
           placeholder={placeholder || t('map.searchPlaceholder')}
-          className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 pl-9 pr-3 py-2 text-sm text-stone-900 dark:text-stone-100"
+          className="acm-input !pl-9"
         />
       </div>
       {open && suggestions.length > 0 && (
         <ul
           role="listbox"
-          className="absolute left-0 right-0 mt-1 z-40 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#1b1916] shadow-xl divide-y divide-stone-100 dark:divide-stone-800 max-h-56 overflow-y-auto"
+          className="absolute left-0 right-0 mt-1 z-40 rounded-xl border border-[#D9B8A7]/70 dark:border-[#6D5145]/70 bg-white dark:bg-[#241D1B] shadow-xl divide-y divide-[#D9B8A7]/30 dark:divide-[#6D5145]/30 max-h-56 overflow-y-auto"
         >
           {suggestions.map((s, idx) => {
             const main = s.placePrediction?.mainText?.text || s.placePrediction?.text?.text || '';
@@ -273,10 +273,10 @@ function AutocompleteInner({ value, placeholder, onSelectPlace, onInputChange }:
                     e.preventDefault();
                     handlePick(s);
                   }}
-                  className="w-full text-left px-3.5 py-2.5 hover:bg-amber-50 dark:hover:bg-stone-800 transition cursor-pointer"
+                  className="w-full text-left px-3.5 py-2.5 hover:bg-[#F4EDE5] dark:hover:bg-[#3B2C27]/50 transition cursor-pointer"
                 >
-                  <div className="text-sm font-medium text-stone-900 dark:text-stone-100">{main}</div>
-                  {sub && <div className="text-xs text-stone-500 dark:text-stone-400">{sub}</div>}
+                  <div className="text-sm font-medium text-[#171515] dark:text-[#F4EDE5]">{main}</div>
+                  {sub && <div className="text-xs text-[#6D5145] dark:text-[#D9B8A7]/75">{sub}</div>}
                 </button>
               </li>
             );
@@ -296,7 +296,7 @@ export function PlaceAutocompleteInput(props: AutocompleteInnerProps) {
         value={props.value}
         onChange={(e) => props.onInputChange(e.target.value)}
         placeholder={props.placeholder || t('map.fullAddress')}
-        className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 py-2 text-sm text-stone-900 dark:text-stone-100"
+        className="acm-input"
       />
     );
   }

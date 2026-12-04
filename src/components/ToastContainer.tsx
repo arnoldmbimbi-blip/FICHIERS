@@ -18,12 +18,12 @@ export function ToastContainer() {
         {toasts.map((toast) => {
           const tone =
             toast.variant === 'success'
-              ? 'bg-emerald-700 text-white border-emerald-600'
+              ? 'bg-gradient-to-b from-emerald-600 to-emerald-800 text-white border-emerald-500/70'
               : toast.variant === 'error'
-                ? 'bg-red-700 text-white border-red-600'
+                ? 'bg-gradient-to-b from-red-600 to-red-800 text-white border-red-500/70'
                 : toast.variant === 'gold'
-                  ? 'bg-[#c9a227] text-stone-950 border-[#b08b1b]'
-                  : 'bg-stone-900 text-white border-stone-700 dark:bg-stone-800';
+                  ? 'acm-gold-gradient text-[#171515] border-[#D9B8A7]'
+                  : 'acm-dark-surface text-[#F4EDE5] border-[#6D5145]';
 
           const Icon =
             toast.variant === 'success'

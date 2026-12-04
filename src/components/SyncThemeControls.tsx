@@ -37,12 +37,12 @@ export function SyncStatusButton({
       title={t('sync.nowTitle')}
       aria-label={t('sync.nowTitle')}
       aria-live="polite"
-      className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 min-h-[38px] text-xs font-semibold border transition-all duration-150 cursor-pointer active:scale-[0.97] disabled:opacity-70 ${
+      className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 min-h-[38px] text-xs font-semibold border shadow-2xs transition-all duration-150 cursor-pointer active:scale-[0.97] disabled:opacity-70 ${
         syncStatus === 'saving'
-          ? 'border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200'
+          ? 'border-amber-300/80 dark:border-amber-800 bg-gradient-to-b from-amber-50 to-amber-100/80 dark:from-amber-950/60 dark:to-amber-950/35 text-amber-800 dark:text-amber-200'
           : syncStatus === 'offline' || syncStatus === 'error'
-            ? 'border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-950/80'
-            : 'border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:border-emerald-400'
+            ? 'border-red-300/80 dark:border-red-800 bg-gradient-to-b from-red-50 to-red-100/80 dark:from-red-950/60 dark:to-red-950/35 text-red-700 dark:text-red-300 hover:from-red-100 dark:hover:from-red-950/80'
+            : 'border-emerald-300/80 dark:border-emerald-900 bg-gradient-to-b from-emerald-50 to-emerald-100/75 dark:from-emerald-950/55 dark:to-emerald-950/30 text-emerald-800 dark:text-emerald-300 hover:border-emerald-400'
       }`}
     >
       {syncStatus === 'saving' ? (
@@ -65,7 +65,7 @@ export function SyncStatusButton({
           <Cloud className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <Check className="h-3 w-3 -ml-1 shrink-0" aria-hidden="true" />
           {!compact && (
-            <span className="hidden sm:inline">
+            <span className="hidden sm:inline tabular-nums">
               {t('sync.synced')}
               {savedTimeText ? ` · ${savedTimeText}` : ''}
             </span>
@@ -90,12 +90,12 @@ export function ThemeToggleButton({ isDark, onToggle }: ThemeToggleButtonProps) 
       onClick={onToggle}
       aria-label={isDark ? t('theme.toLight') : t('theme.toDark')}
       title={isDark ? t('theme.light') : t('theme.dark')}
-      className="btn-icon !min-h-[38px] !min-w-[38px]"
+      className="btn-icon !min-h-[38px] !min-w-[38px] border border-[#D9B8A7]/80 dark:border-[#6D5145]/75 bg-gradient-to-b from-white to-[#F4EDE5] dark:from-[#29211F] dark:to-[#1C1716] hover:border-[#B88952] shadow-2xs"
     >
       {isDark ? (
-        <Sun className="h-4 w-4 text-[#e8d48b]" aria-hidden="true" />
+        <Sun className="h-4 w-4 text-[#D9B8A7]" aria-hidden="true" />
       ) : (
-        <Moon className="h-4 w-4" aria-hidden="true" />
+        <Moon className="h-4 w-4 text-[#6D5145]" aria-hidden="true" />
       )}
     </button>
   );

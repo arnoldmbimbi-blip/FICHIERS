@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { FileDown, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { CreditCard, FileDown, Pencil, Plus, Trash2, TrendingUp, Wallet, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useWedding } from '../context/WeddingContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -86,13 +86,18 @@ export function Budget() {
   };
 
   return (
-    <div className="space-y-6">
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.22 }}
+      className="space-y-6"
+    >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="font-serif-display text-2xl sm:text-3xl font-bold text-stone-900 dark:text-stone-100">
+          <h1 className="font-luxury-title text-2xl sm:text-3xl font-bold text-[#171515] dark:text-[#F4EDE5]">
             {t('budget.title')}
           </h1>
-          <p className="text-sm text-stone-600 dark:text-stone-400">
+          <p className="text-sm text-[#6D5145] dark:text-[#D9B8A7]/80">
             {t('budget.subtitle')}
           </p>
         </div>
@@ -122,14 +127,17 @@ export function Budget() {
 
       {/* KPI cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] p-5">
-          <div className="flex items-center justify-between text-xs font-semibold text-stone-500">
-            <span>{t('budget.planned')}</span>
+        <div className="acm-kpi-card p-5">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7]">
+            <span className="flex items-center gap-1.5">
+              <Wallet className="h-4 w-4 text-[#B88952]" aria-hidden="true" />
+              {t('budget.planned')}
+            </span>
             {plannedInput === null ? (
               <button
                 type="button"
                 onClick={() => setPlannedInput(String(plannedBudget))}
-                className="text-[#9c7914] dark:text-[#e8d48b] hover:underline cursor-pointer font-semibold"
+                className="text-[#8F6534] dark:text-[#D9B8A7] hover:underline cursor-pointer font-semibold"
               >
                 {t('common.edit')}
               </button>
@@ -150,7 +158,7 @@ export function Budget() {
                 min={0}
                 value={plannedInput}
                 onChange={(e) => setPlannedInput(e.target.value)}
-                className="w-full min-h-[38px] rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-2.5 text-sm font-bold"
+                className="acm-input !min-h-[38px] !px-2.5 font-bold"
               />
               <button
                 type="submit"
@@ -160,33 +168,47 @@ export function Budget() {
               </button>
             </form>
           ) : (
-            <div className="mt-2 text-2xl font-bold">{formatMoney(plannedBudget, lang)}</div>
+            <div className="mt-2 font-luxury-title text-2xl font-bold tabular-nums text-[#171515] dark:text-[#F4EDE5]">
+              {formatMoney(plannedBudget, lang)}
+            </div>
           )}
         </div>
 
-        <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] p-5">
-          <div className="text-xs font-semibold text-stone-500">{t('budget.committed')}</div>
-          <div className="mt-2 text-2xl font-bold text-[#9c7914] dark:text-[#e8d48b]">
+        <div className="acm-kpi-card p-5">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7]">
+            <span>{t('budget.committed')}</span>
+            <CreditCard className="h-4 w-4 text-[#C98267]" aria-hidden="true" />
+          </div>
+          <div className="mt-2 font-luxury-title text-2xl font-bold tabular-nums text-[#8F6534] dark:text-[#D9B8A7]">
             {formatMoney(totalSpent, lang)}
           </div>
-          <div className="mt-2 h-2 rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden">
+          <div className="mt-2.5 h-2 rounded-full bg-[#E8DDD1] dark:bg-[#2E2522] overflow-hidden">
             <div
-              className={`h-full rounded-full transition-all ${pct > 100 ? 'bg-red-600' : 'bg-[#c9a227]'}`}
+              className={`h-full rounded-full transition-all ${
+                pct > 100
+                  ? 'bg-gradient-to-r from-red-500 to-red-700'
+                  : 'bg-gradient-to-r from-[#A66E4F] via-[#C98267] to-[#B88952]'
+              }`}
               style={{ width: `${pct}%` }}
             />
           </div>
         </div>
 
-        <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] p-5">
-          <div className="text-xs font-semibold text-stone-500">{t('budget.available')}</div>
+        <div className="acm-kpi-card p-5">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7]">
+            <span>{t('budget.available')}</span>
+            <TrendingUp className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+          </div>
           <div
-            className={`mt-2 text-2xl font-bold ${
+            className={`mt-2 font-luxury-title text-2xl font-bold tabular-nums ${
               remaining < 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'
             }`}
           >
             {formatMoney(remaining, lang)}
           </div>
-          <div className="text-xs text-stone-500 mt-1">{t('budget.usedPct', { pct })}</div>
+          <div className="text-xs text-[#6D5145] dark:text-[#D9B8A7]/75 mt-1 tabular-nums">
+            {t('budget.usedPct', { pct })}
+          </div>
         </div>
       </div>
 
@@ -200,90 +222,151 @@ export function Budget() {
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-8 rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-900/60 text-[11px] uppercase tracking-wider text-stone-500">
-                <tr>
-                  <th className="px-4 py-3.5 font-semibold">{t('budget.colItem')}</th>
-                  <th className="px-4 py-3.5 font-semibold">{t('common.category')}</th>
-                  <th className="px-4 py-3.5 font-semibold text-right">{t('budget.colAmount')}</th>
-                  <th className="px-4 py-3.5 font-semibold text-right">{t('common.actions')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
-                {filtered.length === 0 ? (
+        <div className="lg:col-span-8">
+          {/* Desktop Table */}
+          <div className="hidden sm:block acm-card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="acm-table-head">
                   <tr>
-                    <td colSpan={4} className="px-4 py-10 text-center text-stone-500">
-                      {t('budget.empty')}
-                    </td>
+                    <th className="px-4 py-3.5 font-semibold">{t('budget.colItem')}</th>
+                    <th className="px-4 py-3.5 font-semibold">{t('common.category')}</th>
+                    <th className="px-4 py-3.5 font-semibold text-right">{t('budget.colAmount')}</th>
+                    <th className="px-4 py-3.5 font-semibold text-right">{t('common.actions')}</th>
                   </tr>
-                ) : (
-                  filtered.map((item) => (
-                    <tr key={item.id} className="hover:bg-stone-50/60 dark:hover:bg-stone-800/30 transition">
-                      <td className="px-4 py-3.5 font-semibold text-stone-900 dark:text-stone-100">{item.name}</td>
-                      <td className="px-4 py-3.5">
-                        <span className="rounded-lg bg-stone-100 dark:bg-stone-800 px-2.5 py-1 text-xs font-medium">
-                          {item.category}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5 text-right font-mono-code font-semibold">
-                        {formatMoney(item.amount, lang)}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <div className="flex justify-end gap-1">
-                          <button
-                            type="button"
-                            onClick={() => openEdit(item)}
-                            aria-label={`${t('common.edit')} ${item.name}`}
-                            className="btn-icon text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"
-                          >
-                            <Pencil className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              const ok = await confirmAction({
-                                title: t('budget.deleteTitle', { name: item.name }),
-                                message: t('budget.deleteMsg'),
-                                danger: true,
-                              });
-                              if (ok) {
-                                await deleteBudgetExpense(item.id);
-                                showToast(t('budget.deleted'), 'info');
-                              }
-                            }}
-                            aria-label={`${t('common.delete')} ${item.name}`}
-                            className="btn-icon text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
-                          >
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                        </div>
+                </thead>
+                <tbody className="divide-y divide-[#D9B8A7]/35 dark:divide-[#6D5145]/35">
+                  {filtered.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="px-4 py-10 text-center text-[#6D5145] dark:text-[#D9B8A7]/70">
+                        {t('budget.empty')}
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : (
+                    filtered.map((item) => (
+                      <tr key={item.id} className="hover:bg-[#F4EDE5]/55 dark:hover:bg-[#3B2C27]/35 transition-colors">
+                        <td className="px-4 py-3.5 font-semibold text-[#171515] dark:text-[#F4EDE5]">{item.name}</td>
+                        <td className="px-4 py-3.5">
+                          <span className="rounded-lg bg-[#F4EDE5] dark:bg-[#29211F] border border-[#D9B8A7]/50 dark:border-[#6D5145]/45 px-2.5 py-1 text-xs font-medium text-[#6D5145] dark:text-[#D9B8A7]">
+                            {item.category}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-mono-code font-semibold text-[#171515] dark:text-[#F4EDE5]">
+                          {formatMoney(item.amount, lang)}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="flex justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openEdit(item)}
+                              aria-label={`${t('common.edit')} ${item.name}`}
+                              className="btn-icon text-[#6D5145] dark:text-[#D9B8A7] hover:bg-[#D9B8A7]/20 dark:hover:bg-[#6D5145]/25"
+                            >
+                              <Pencil className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const ok = await confirmAction({
+                                  title: t('budget.deleteTitle', { name: item.name }),
+                                  message: t('budget.deleteMsg'),
+                                  danger: true,
+                                });
+                                if (ok) {
+                                  await deleteBudgetExpense(item.id);
+                                  showToast(t('budget.deleted'), 'info');
+                                }
+                              }}
+                              aria-label={`${t('common.delete')} ${item.name}`}
+                              className="btn-icon text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Mobile Cards */}
+          <div className="sm:hidden space-y-3">
+            {filtered.length === 0 ? (
+              <div className="acm-card px-4 py-10 text-center text-sm text-[#6D5145] dark:text-[#D9B8A7]/70">
+                {t('budget.empty')}
+              </div>
+            ) : (
+              filtered.map((item) => (
+                <article key={item.id} className="acm-card p-4 flex items-center justify-between gap-3">
+                  <div className="min-w-0 space-y-1">
+                    <h3 className="font-semibold text-[#171515] dark:text-[#F4EDE5] truncate">{item.name}</h3>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="rounded-md bg-[#F4EDE5] dark:bg-[#29211F] border border-[#D9B8A7]/50 dark:border-[#6D5145]/45 px-2 py-0.5 text-[11px] font-medium text-[#6D5145] dark:text-[#D9B8A7]">
+                        {item.category}
+                      </span>
+                      <span className="font-mono-code text-xs font-bold text-[#8F6534] dark:text-[#D9B8A7]">
+                        {formatMoney(item.amount, lang)}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(item)}
+                      aria-label={`${t('common.edit')} ${item.name}`}
+                      className="btn-icon min-h-[44px] min-w-[44px] text-[#6D5145] dark:text-[#D9B8A7] hover:bg-[#D9B8A7]/20"
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const ok = await confirmAction({
+                          title: t('budget.deleteTitle', { name: item.name }),
+                          message: t('budget.deleteMsg'),
+                          danger: true,
+                        });
+                        if (ok) {
+                          await deleteBudgetExpense(item.id);
+                          showToast(t('budget.deleted'), 'info');
+                        }
+                      }}
+                      aria-label={`${t('common.delete')} ${item.name}`}
+                      className="btn-icon min-h-[44px] min-w-[44px] text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </article>
+              ))
+            )}
           </div>
         </div>
 
         {/* Category breakdown */}
-        <aside className="lg:col-span-4 rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] p-5 space-y-4">
-          <h2 className="font-serif-display text-lg font-bold">{t('budget.breakdown')}</h2>
+        <aside className="lg:col-span-4 acm-card p-5 space-y-4">
+          <h2 className="font-luxury-title text-lg font-bold text-[#171515] dark:text-[#F4EDE5]">
+            {t('budget.breakdown')}
+          </h2>
           <div className="space-y-3.5">
             {byCategory.map(([cat, total]) => {
               const share = totalSpent > 0 ? Math.round((total / totalSpent) * 100) : 0;
               return (
                 <div key={cat}>
-                  <div className="flex justify-between text-xs font-semibold mb-1">
+                  <div className="flex justify-between text-xs font-semibold mb-1 text-[#171515] dark:text-[#F4EDE5]">
                     <span>{cat}</span>
-                    <span className="font-mono-code">
+                    <span className="font-mono-code text-[#6D5145] dark:text-[#D9B8A7]">
                       {formatMoney(total, lang)} ({share}%)
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden">
-                    <div className="h-full rounded-full bg-[#c9a227]" style={{ width: `${share}%` }} />
+                  <div className="h-2 rounded-full bg-[#E8DDD1] dark:bg-[#2E2522] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#A66E4F] via-[#C98267] to-[#B88952]"
+                      style={{ width: `${share}%` }}
+                    />
                   </div>
                 </div>
               );
@@ -300,7 +383,7 @@ export function Budget() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
-            className="fixed inset-0 z-[1300] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+            className="fixed inset-0 z-[1300] flex items-center justify-center bg-black/65 backdrop-blur-xs p-4"
             role="dialog"
             aria-modal="true"
           >
@@ -310,35 +393,41 @@ export function Budget() {
               exit={{ opacity: 0, scale: 0.96, y: 10 }}
               transition={{ duration: 0.18, ease: 'easeOut' }}
               onSubmit={handleSave}
-              className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1b1916] border border-stone-200 dark:border-stone-800 p-6 shadow-2xl space-y-4"
+              className="acm-modal w-full max-w-md p-6 space-y-4"
             >
               <div className="flex items-center justify-between">
-                <h2 className="text-lg font-bold">{editing ? t('budget.editTitle') : t('budget.newTitle')}</h2>
+                <h2 className="font-luxury-title text-lg font-bold text-[#171515] dark:text-[#F4EDE5]">
+                  {editing ? t('budget.editTitle') : t('budget.newTitle')}
+                </h2>
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
                   aria-label={t('common.close')}
-                  className="btn-icon text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"
+                  className="btn-icon text-[#6D5145] dark:text-[#D9B8A7] hover:bg-[#D9B8A7]/20"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-stone-500 mb-1">{t('budget.labelField')}</label>
+                <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">
+                  {t('budget.labelField')}
+                </label>
                 <input
                   type="text"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                  className="acm-input"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-stone-500 mb-1">{t('common.category')}</label>
+                <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">
+                  {t('common.category')}
+                </label>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                  className="acm-select"
                 >
                   {budgetCategories.map((c) => (
                     <option key={c.id} value={c.label}>
@@ -349,14 +438,16 @@ export function Budget() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-stone-500 mb-1">{t('budget.amountField')}</label>
+                <label className="block text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] mb-1">
+                  {t('budget.amountField')}
+                </label>
                 <input
                   type="number"
                   min={0}
                   required
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm"
+                  className="acm-input"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
@@ -378,6 +469,6 @@ export function Budget() {
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </motion.div>
   );
 }

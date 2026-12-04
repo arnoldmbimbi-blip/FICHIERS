@@ -5,7 +5,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useWedding } from '../context/WeddingContext';
 import { CategoryScope, CustomCategory } from '../types';
 
-const SWATCH_COLORS = ['#c9a227', '#2e7d4f', '#9d174d', '#1d4ed8', '#7c2d12', '#6d28d9'];
+const SWATCH_COLORS = ['#B88952', '#C98267', '#6D5145', '#2e7d4f', '#1d4ed8', '#6d28d9'];
 
 interface CategoryFilterBarProps {
   scope: CategoryScope;
@@ -74,7 +74,7 @@ export function CategoryFilterBar({
       <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
         <div className="relative flex-1">
           <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-stone-400"
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#A66E4F]/70"
             aria-hidden="true"
           />
           <input
@@ -83,7 +83,7 @@ export function CategoryFilterBar({
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={resolvedPlaceholder}
             aria-label={resolvedPlaceholder}
-            className="w-full min-h-[44px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-[#1b1916] pl-10 pr-4 py-2 text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:border-[#c9a227] focus:outline-none transition"
+            className="acm-input !min-h-[44px] !pl-10 !pr-4 shadow-2xs"
           />
         </div>
         {extraRight && <div className="flex flex-wrap gap-2">{extraRight}</div>}
@@ -91,7 +91,7 @@ export function CategoryFilterBar({
 
       {/* Customizable category filter bar */}
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('cat.filtersAria')}>
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 mr-1">
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#6D5145] dark:text-[#D9B8A7]/80 mr-1">
           <Tag className="h-3.5 w-3.5" aria-hidden="true" />
           {t('cat.title')}
         </span>
@@ -102,8 +102,8 @@ export function CategoryFilterBar({
           aria-pressed={selectedCategory === 'ALL'}
           className={`min-h-[36px] rounded-xl px-3 py-1.5 text-xs font-semibold border transition-all duration-150 cursor-pointer active:scale-[0.97] ${
             selectedCategory === 'ALL'
-              ? 'bg-stone-900 text-white border-stone-900 dark:bg-[#c9a227] dark:text-stone-950 dark:border-[#c9a227] shadow-xs'
-              : 'bg-white dark:bg-[#1b1916] text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700 hover:border-[#c9a227]'
+              ? 'acm-luxury-gradient text-[#F4EDE5] border-[#B88952]/70 dark:acm-terracotta-gradient dark:text-[#171515] shadow-xs'
+              : 'bg-gradient-to-b from-white to-[#F4EDE5] dark:from-[#29211F] dark:to-[#1C1716] text-[#6D5145] dark:text-[#D9B8A7] border-[#D9B8A7]/70 dark:border-[#6D5145]/60 hover:border-[#B88952]'
           }`}
         >
           {t('cat.all')}
@@ -119,13 +119,13 @@ export function CategoryFilterBar({
               aria-pressed={active}
               className={`min-h-[36px] inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold border transition-all duration-150 cursor-pointer active:scale-[0.97] ${
                 active
-                  ? 'bg-stone-900 text-white border-stone-900 dark:bg-[#c9a227] dark:text-stone-950 dark:border-[#c9a227] shadow-xs'
-                  : 'bg-white dark:bg-[#1b1916] text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700 hover:border-[#c9a227]'
+                  ? 'acm-luxury-gradient text-[#F4EDE5] border-[#B88952]/70 dark:acm-terracotta-gradient dark:text-[#171515] shadow-xs'
+                  : 'bg-gradient-to-b from-white to-[#F4EDE5] dark:from-[#29211F] dark:to-[#1C1716] text-[#6D5145] dark:text-[#D9B8A7] border-[#D9B8A7]/70 dark:border-[#6D5145]/60 hover:border-[#B88952]'
               }`}
             >
               <span
                 className="h-2 w-2 rounded-full shrink-0"
-                style={{ backgroundColor: cat.color || '#c9a227' }}
+                style={{ backgroundColor: cat.color || '#B88952' }}
                 aria-hidden="true"
               />
               {cat.label}
@@ -136,7 +136,7 @@ export function CategoryFilterBar({
         <button
           type="button"
           onClick={openCreate}
-          className="min-h-[36px] inline-flex items-center gap-1.5 rounded-xl border border-dashed border-[#c9a227]/70 bg-[#c9a227]/10 px-3 py-1.5 text-xs font-semibold text-stone-800 dark:text-[#e8d48b] hover:bg-[#c9a227]/20 active:scale-[0.97] transition-all cursor-pointer"
+          className="min-h-[36px] inline-flex items-center gap-1.5 rounded-xl border border-dashed border-[#B88952]/75 bg-gradient-to-b from-[#B88952]/15 to-[#C98267]/5 px-3 py-1.5 text-xs font-semibold text-[#6D5145] dark:text-[#D9B8A7] hover:from-[#B88952]/25 hover:to-[#C98267]/10 active:scale-[0.97] transition-all cursor-pointer"
         >
           <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
           {t('cat.customize')}
@@ -161,7 +161,7 @@ export function CategoryFilterBar({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 8 }}
               transition={{ duration: 0.18, ease: 'easeOut' }}
-              className="w-full max-w-md rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#1b1916] p-6 shadow-2xl"
+              className="w-full max-w-md acm-modal p-6"
             >
               <div className="flex items-center justify-between mb-4">
                 <h2 id="cat-manager-title" className="text-base font-bold text-stone-900 dark:text-stone-100">
@@ -190,7 +190,7 @@ export function CategoryFilterBar({
                       value={labelInput}
                       onChange={(e) => setLabelInput(e.target.value)}
                       placeholder={t('cat.placeholder')}
-                      className="flex-1 min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-3 text-sm text-stone-900 dark:text-stone-100"
+                      className="acm-input flex-1"
                     />
                     <button
                       type="submit"
