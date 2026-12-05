@@ -79,6 +79,28 @@ export interface WeddingSettings extends WorkspaceMeta {
   emailTemplateId?: string;
   emailWebhookUrl?: string;
   entranceAccessCode?: string;
+  rsvpMusicEnabled?: boolean;
+  rsvpMusicUrl?: string;
+  rsvpMusicTitle?: string;
+  rsvpMusicMime?: string;
+  rsvpMusicVolume?: number;
+  updatedAt?: unknown;
+}
+
+export interface RsvpAudioTrack {
+  id: string;
+  workspaceId?: string;
+  allowedUids?: string[];
+  filename?: string;
+  title: string;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  chunkCount?: number;
+  url: string;
+  uploadedAt?: string;
+  uploadedBy?: string;
+  createdAt?: unknown;
   updatedAt?: unknown;
 }
 
@@ -106,6 +128,11 @@ export interface PublicEventInfo {
   footerText?: string;
   entranceKeyHash?: string;
   entranceSound?: boolean;
+  rsvpMusicEnabled?: boolean;
+  rsvpMusicUrl?: string;
+  rsvpMusicTitle?: string;
+  rsvpMusicMime?: string;
+  rsvpMusicVolume?: number;
   updatedAt?: unknown;
 }
 
@@ -301,6 +328,11 @@ export const DEFAULT_SETTINGS: Omit<WeddingSettings, 'workspaceId' | 'allowedUid
   emailTemplateId: '',
   emailWebhookUrl: '',
   entranceAccessCode: 'JA2026',
+  rsvpMusicEnabled: false,
+  rsvpMusicUrl: '',
+  rsvpMusicTitle: '',
+  rsvpMusicMime: '',
+  rsvpMusicVolume: 0.7,
 };
 
 export const DEFAULT_PROGRAMS: Array<Omit<ProgramItem, 'workspaceId' | 'allowedUids'>> = [
@@ -440,7 +472,89 @@ export function parseQRPayload(raw: string): { code: string; token: string; raw:
   return { code: s, token: '', raw: s };
 }
 
+const MONTH_NAME_MAP: Record<string, number> = {
+  janvier: 1, jan: 1, january: 1,
+  fevrier: 2, fev: 2, february: 2, feb: 2,
+  mars: 3, mar: 3, march: 3,
+  avril: 4, avr: 4, april: 4, apr: 4,
+  mai: 5, may: 5,
+  juin: 6, jun: 6, june: 6,
+  juillet: 7, juil: 7, jul: 7, july: 7,
+  aout: 8, august: 8, aug: 8,
+  septembre: 9, sept: 9, sep: 9, september: 9,
+  octobre: 10, oct: 10, october: 10,
+  novembre: 11, nov: 11, november: 11,
+  decembre: 12, dec: 12, december: 12,
+};
+
+const WEEKDAY_NAMES_UPPER: Record<'fr' | 'en', readonly string[]> = {
+  fr: ['DIMANCHE', 'LUNDI', 'MARDI', 'MERCREDI', 'JEUDI', 'VENDREDI', 'SAMEDI'],
+  en: ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'],
+};
+
+export function parseValidEventDate(eventDate: string): Date | null {
+  const raw = String(eventDate || '').trim();
+  if (!raw) return null;
+
+  const nums = raw.match(/\d+/g)?.map(Number) || [];
+  let year = 0;
+  let month = 0;
+  let day = 0;
+
+  if (nums.length >= 3) {
+    if (nums[0] >= 1000) {
+      year = nums[0];
+      month = nums[1];
+      day = nums[2];
+    } else {
+      day = nums[0];
+      month = nums[1];
+      year = nums[2];
+    }
+  } else {
+    const tokens = raw
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .split(/[\s,./-]+/)
+      .filter(Boolean);
+    for (const tok of tokens) {
+      if (!month && MONTH_NAME_MAP[tok]) {
+        month = MONTH_NAME_MAP[tok];
+      } else if (/^\d+$/.test(tok)) {
+        const n = Number(tok);
+        if (n >= 1000 && !year) year = n;
+        else if (n >= 1 && n <= 31 && !day) day = n;
+      }
+    }
+  }
+
+  if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return null;
+  }
+  const d = new Date(year, month - 1, day, 12, 0, 0, 0);
+  if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) {
+    return null;
+  }
+  return d;
+}
+
+export function getEventDayFromDate(eventDate: string, lang: 'fr' | 'en' = 'fr'): string {
+  const valid = parseValidEventDate(eventDate);
+  if (!valid) return '';
+  const list = WEEKDAY_NAMES_UPPER[lang] || WEEKDAY_NAMES_UPPER.fr;
+  return list[valid.getDay()] || '';
+}
+
 export function parseEventDateParts(eventDate: string): { day: number; month: number; year: number } {
+  const valid = parseValidEventDate(eventDate);
+  if (valid) {
+    return {
+      day: valid.getDate(),
+      month: valid.getMonth() + 1,
+      year: valid.getFullYear(),
+    };
+  }
   const nums = (eventDate || '').match(/\d+/g)?.map(Number) || [];
   if (nums.length >= 3) {
     // Support DD-MM-YYYY or YYYY-MM-DD

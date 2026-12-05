@@ -14,7 +14,7 @@
 5. **Contrôle strict de schéma, tailles et timestamps** :
    - Chaque ID de document respecte `^[a-zA-Z0-9_\-]+$` et `size() <= 128`.
    - Chaque champ string possède une borne `.size()`, chaque liste (`allowedUids`) est bornée à `size() <= 10`, et chaque horodatage (`updatedAt` / `createdAt`) doit être égal à `request.time`.
-   - Aucune requête `list` ne contient d'appel `get()` ou `exists()` (O(1) via `isBootstrappedAdmin()` ou appartenance à `resource.data.allowedUids`).
+   - Les requêtes `list` admin sont O(1) via `isBootstrappedAdmin()` ou appartenance à `resource.data.allowedUids` sans lecture imbriquée, et la liste publique des `checkins` vérifie en un seul `get()` constant que `submittedEntranceHash` correspond au `entranceKeyHash` de `/publicEvent/main`.
 
 ---
 

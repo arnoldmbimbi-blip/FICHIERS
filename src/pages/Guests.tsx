@@ -46,6 +46,7 @@ export function Guests() {
     deleteGuest,
     deleteAllGuests,
     importGuestsBatch,
+    markRsvpSeen,
     showToast,
     confirmAction,
   } = useWedding();
@@ -364,6 +365,7 @@ export function Guests() {
                 rsvpDate: '',
                 rsvpTime: '',
               });
+              markRsvpSeen(g.id);
               showToast(t('guests.unlockedToast', { name: g.name }), 'info');
             }}
             title={t('guests.unlockTooltip')}

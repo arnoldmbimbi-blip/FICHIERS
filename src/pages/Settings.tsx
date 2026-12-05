@@ -4,7 +4,71 @@ import { motion } from 'motion/react';
 import { useWedding } from '../context/WeddingContext';
 import { useLanguage } from '../context/LanguageContext';
 import { PlaceAutocompleteInput } from '../components/VenueMap';
-import { formatRsvpDeadline, PUBLIC_ENTRANCE_PATH, PUBLIC_HOSTING_URL, WeddingSettings } from '../types';
+import { RsvpMusicSettingsCard } from '../components/RsvpMusicSettingsCard';
+import {
+  formatRsvpDeadline,
+  getEventDayFromDate,
+  PUBLIC_ENTRANCE_PATH,
+  PUBLIC_HOSTING_URL,
+  WeddingSettings,
+} from '../types';
+import { auth } from '../firebase';
+
+function dataUrlToBlob(dataUrl: string): Blob | null {
+  try {
+    const [header, b64] = dataUrl.split(',');
+    if (!header || !b64) return null;
+    const mimeMatch = header.match(/data:([^;]+);base64/i);
+    const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    return new Blob([bytes], { type: mime });
+  } catch {
+    return null;
+  }
+}
+
+async function savePhotoLocallyToServer(dataUrl: string, slot: 'top' | 'bottom'): Promise<string | null> {
+  const currentUser = auth.currentUser;
+  if (!currentUser) return null;
+  const blob = dataUrlToBlob(dataUrl);
+  if (!blob) return null;
+  try {
+    const token = await currentUser.getIdToken();
+    const res = await fetch('/api/photos/upload', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': blob.type || 'image/jpeg',
+        'x-photo-slot': slot,
+      },
+      body: blob,
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { url?: string };
+    return typeof json.url === 'string' ? json.url : null;
+  } catch {
+    // Non-blocking on static hosting where local Node server routes aren't mounted
+    return null;
+  }
+}
+
+async function deleteLocalPhotoSlotFromServer(slot: 'top' | 'bottom'): Promise<void> {
+  const currentUser = auth.currentUser;
+  if (!currentUser) return;
+  try {
+    const token = await currentUser.getIdToken();
+    await fetch(`/api/photos/slot/${slot}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    // Non-blocking on static hosting
+  }
+}
 
 function loadImageFromFile(file: File): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -31,32 +95,51 @@ function loadImageFromFile(file: File): Promise<HTMLImageElement> {
   });
 }
 
-async function compressImageToDataUrl(file: File, maxDim = 900, maxChars = 320000): Promise<string> {
-  const img = await loadImageFromFile(file);
-  const srcW = img.naturalWidth || img.width;
-  const srcH = img.naturalHeight || img.height;
-  if (!srcW || !srcH) throw new Error('Dimensions image invalides');
-
-  const dims = [maxDim, 720, 560, 440, 340, 260];
-  const qualities = [0.82, 0.7, 0.58, 0.46, 0.34, 0.24, 0.16];
-  for (const dim of dims) {
-    const scale = Math.min(1, dim / Math.max(srcW, srcH));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(srcW * scale));
-    canvas.height = Math.max(1, Math.round(srcH * scale));
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Canvas indisponible');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    for (const q of qualities) {
-      const url = canvas.toDataURL('image/jpeg', q);
-      if (url.length <= maxChars) {
-        return url;
+async function compressImageToDataUrl(file: File, maxDim = 960, maxChars = 340000): Promise<string> {
+  let bitmap: ImageBitmap | null = null;
+  let imgEl: HTMLImageElement | null = null;
+  try {
+    if (typeof createImageBitmap === 'function') {
+      try {
+        bitmap = await createImageBitmap(file);
+      } catch {
+        bitmap = null;
       }
     }
+    if (!bitmap) {
+      imgEl = await loadImageFromFile(file);
+    }
+
+    const srcW = bitmap ? bitmap.width : imgEl!.naturalWidth || imgEl!.width;
+    const srcH = bitmap ? bitmap.height : imgEl!.naturalHeight || imgEl!.height;
+    if (!srcW || !srcH) throw new Error('Dimensions image invalides');
+
+    const source: CanvasImageSource = bitmap || imgEl!;
+    const dims = [maxDim, 800, 640, 500, 380, 280, 220, 160];
+    const qualities = [0.84, 0.72, 0.6, 0.48, 0.36, 0.25, 0.16, 0.12];
+    for (const dim of dims) {
+      const scale = Math.min(1, dim / Math.max(srcW, srcH));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(srcW * scale));
+      canvas.height = Math.max(1, Math.round(srcH * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas indisponible');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+      for (const q of qualities) {
+        const url = canvas.toDataURL('image/jpeg', q);
+        if (url.length <= maxChars) {
+          return url;
+        }
+      }
+    }
+    throw new Error('Image trop volumineuse après compression');
+  } finally {
+    if (bitmap && typeof bitmap.close === 'function') {
+      bitmap.close();
+    }
   }
-  throw new Error('Image trop volumineuse après compression');
 }
 
 export function Settings() {
@@ -84,6 +167,8 @@ export function Settings() {
   const [collabEmail, setCollabEmail] = useState('');
   const [collabName, setCollabName] = useState('');
   const [uploadingPhoto, setUploadingPhoto] = useState<'photoUrl' | 'venuePhotoUrl' | null>(null);
+  const [photoImgError, setPhotoImgError] = useState(false);
+  const [venuePhotoImgError, setVenuePhotoImgError] = useState(false);
 
   const autoSaveTimerRef = useRef<number | null>(null);
   const formElRef = useRef<HTMLFormElement | null>(null);
@@ -95,7 +180,17 @@ export function Settings() {
   const inFlightCountRef = useRef(0);
 
   useEffect(() => {
-    // Preserve any locally dirty fields and never clobber the currently focused input
+    setPhotoImgError(false);
+  }, [form.photoUrl]);
+
+  useEffect(() => {
+    setVenuePhotoImgError(false);
+  }, [form.venuePhotoUrl]);
+
+  useEffect(() => {
+    // Preserve any locally dirty fields and never overwrite an active save or focused text input
+    if (inFlightCountRef.current > 0) return;
+
     const next: WeddingSettings = { ...settings };
     let hasCleanDifference = false;
     (Object.keys(next) as Array<keyof WeddingSettings>).forEach((key) => {
@@ -111,13 +206,16 @@ export function Settings() {
     }
 
     const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
-    const isTypingInForm = Boolean(activeEl && formElRef.current?.contains(activeEl));
-    if (!hasCleanDifference || isTypingInForm || inFlightCountRef.current > 0) {
-      // Still update clean non-dirty keys in ref without forcing a controlled-value re-render while typing
-      if (!isTypingInForm && hasCleanDifference) {
-        formRef.current = next;
-        setForm(next);
-      }
+    const isTextInputFocused = Boolean(
+      activeEl &&
+        formElRef.current?.contains(activeEl) &&
+        (activeEl.tagName === 'TEXTAREA' ||
+          (activeEl.tagName === 'INPUT' &&
+            !['file', 'checkbox', 'radio', 'range', 'button', 'submit', 'reset'].includes(
+              ((activeEl as HTMLInputElement).type || '').toLowerCase(),
+            ))),
+    );
+    if (!hasCleanDifference || isTextInputFocused) {
       return;
     }
 
@@ -149,9 +247,13 @@ export function Settings() {
         window.clearTimeout(autoSaveTimerRef.current);
         autoSaveTimerRef.current = null;
       }
+      if (pendingRef.current === null) {
+        return null;
+      }
+      const merged: WeddingSettings = { ...formRef.current, ...pendingRef.current };
       pendingRef.current = null;
       dirtyFieldsRef.current.clear();
-      return formRef.current;
+      return merged;
     });
 
     return () => {
@@ -200,6 +302,10 @@ export function Settings() {
       window.clearTimeout(autoSaveTimerRef.current);
       autoSaveTimerRef.current = null;
     }
+    const prevForm = formRef.current;
+    const prevPending = pendingRef.current;
+    const prevDirty = new Set(dirtyFieldsRef.current);
+
     editSeqCounterRef.current += 1;
     const seq = editSeqCounterRef.current;
     const mergedPending = { ...(pendingRef.current ?? {}), ...partial };
@@ -208,10 +314,18 @@ export function Settings() {
       dirtyFieldsRef.current.add(k);
       fieldEditSeqRef.current[k] = seq;
     });
-    const next = { ...formRef.current, ...mergedPending };
+    const next = { ...prevForm, ...mergedPending };
     formRef.current = next;
     setForm(next);
-    await commitSave(next, Object.keys(next) as Array<keyof WeddingSettings>);
+    try {
+      await commitSave(mergedPending, Object.keys(mergedPending) as Array<keyof WeddingSettings>);
+    } catch (err) {
+      formRef.current = prevForm;
+      pendingRef.current = prevPending;
+      dirtyFieldsRef.current = prevDirty;
+      setForm(prevForm);
+      throw err;
+    }
   };
 
   const handleSaveImmediate = async (e: React.FormEvent) => {
@@ -221,8 +335,17 @@ export function Settings() {
       autoSaveTimerRef.current = null;
     }
     pendingRef.current = null;
+    const derivedDay = getEventDayFromDate(formRef.current.eventDate, lang);
+    const payloadToSave =
+      derivedDay && derivedDay !== formRef.current.eventDay
+        ? { ...formRef.current, eventDay: derivedDay }
+        : formRef.current;
+    if (payloadToSave !== formRef.current) {
+      formRef.current = payloadToSave;
+      setForm(payloadToSave);
+    }
     try {
-      await commitSave(formRef.current, Object.keys(formRef.current) as Array<keyof WeddingSettings>);
+      await commitSave(payloadToSave, Object.keys(payloadToSave) as Array<keyof WeddingSettings>);
       showToast(t('set.savedToast'), 'success');
     } catch {
       showToast(t('set.saveErrorToast'), 'error');
@@ -237,7 +360,12 @@ export function Settings() {
     if (!file) return;
     setUploadingPhoto(field);
     try {
-      const dataUrl = await compressImageToDataUrl(file);
+      const otherField = field === 'photoUrl' ? 'venuePhotoUrl' : 'photoUrl';
+      const otherLen = (formRef.current[otherField] || '').length;
+      const maxCharsBudget = Math.max(70_000, Math.min(340_000, 620_000 - otherLen));
+      const dataUrl = await compressImageToDataUrl(file, 960, maxCharsBudget);
+      const slot = field === 'photoUrl' ? 'top' : 'bottom';
+      await savePhotoLocallyToServer(dataUrl, slot);
       await applyImmediateFields({ [field]: dataUrl });
       showToast(
         field === 'photoUrl' ? t('set.photoTopSuccess') : t('set.photoBotSuccess'),
@@ -260,6 +388,8 @@ export function Settings() {
   const handlePhotoRemove = async (field: 'photoUrl' | 'venuePhotoUrl') => {
     setUploadingPhoto(field);
     try {
+      const slot = field === 'photoUrl' ? 'top' : 'bottom';
+      await deleteLocalPhotoSlotFromServer(slot);
       await applyImmediateFields({ [field]: '' });
       showToast(t('set.photoRemoved'), 'info');
     } catch {
@@ -344,7 +474,13 @@ export function Settings() {
                 type="text"
                 maxLength={60}
                 value={form.eventDate}
-                onChange={(e) => patchFields({ eventDate: e.target.value })}
+                onChange={(e) => {
+                  const nextDate = e.target.value;
+                  const derivedDay = getEventDayFromDate(nextDate, lang);
+                  patchFields(
+                    derivedDay ? { eventDate: nextDate, eventDay: derivedDay } : { eventDate: nextDate },
+                  );
+                }}
                 className="acm-input"
               />
             </div>
@@ -355,8 +491,9 @@ export function Settings() {
               <input
                 type="text"
                 maxLength={40}
-                value={form.eventDay || ''}
-                onChange={(e) => patchFields({ eventDay: e.target.value })}
+                readOnly
+                aria-readonly="true"
+                value={getEventDayFromDate(form.eventDate, lang) || form.eventDay || ''}
                 className="acm-input"
               />
             </div>
@@ -368,10 +505,12 @@ export function Settings() {
               {t('set.topPhotoLabel')}
             </label>
             <div className="rounded-xl border-2 border-dashed border-[#D9B8A7]/80 dark:border-[#6D5145]/75 bg-[#F4EDE5]/35 dark:bg-[#171515]/50 p-4 flex flex-col sm:flex-row items-center gap-4">
-              {form.photoUrl ? (
+              {form.photoUrl && !photoImgError ? (
                 <img
                   src={form.photoUrl}
                   alt={form.coupleNames}
+                  referrerPolicy="no-referrer"
+                  onError={() => setPhotoImgError(true)}
                   className="h-20 w-20 rounded-full object-cover border-2 border-[#B88952] shadow-sm shrink-0"
                 />
               ) : (
@@ -414,10 +553,12 @@ export function Settings() {
               {t('set.bottomPhotoLabel')}
             </label>
             <div className="rounded-xl border-2 border-dashed border-[#D9B8A7]/80 dark:border-[#6D5145]/75 bg-[#F4EDE5]/35 dark:bg-[#171515]/50 p-4 flex flex-col sm:flex-row items-center gap-4">
-              {form.venuePhotoUrl ? (
+              {form.venuePhotoUrl && !venuePhotoImgError ? (
                 <img
                   src={form.venuePhotoUrl}
                   alt={form.coupleNames}
+                  referrerPolicy="no-referrer"
+                  onError={() => setVenuePhotoImgError(true)}
                   className="h-20 w-20 rounded-full object-cover border-2 border-[#B88952] shadow-sm shrink-0"
                 />
               ) : (
@@ -755,6 +896,36 @@ export function Settings() {
             </div>
           </div>
         </section>
+
+        {/* RSVP Musical Ambience */}
+        <RsvpMusicSettingsCard
+          enabled={Boolean(form.rsvpMusicEnabled)}
+          activeUrl={form.rsvpMusicUrl || ''}
+          activeTitle={form.rsvpMusicTitle || ''}
+          defaultVolume={typeof form.rsvpMusicVolume === 'number' ? form.rsvpMusicVolume : 0.7}
+          onToggleEnabled={(nextEnabled) => {
+            applyImmediateFields({ rsvpMusicEnabled: nextEnabled }).catch(() => {
+              showToast(t('set.saveErrorToast'), 'error');
+            });
+          }}
+          onChangeVolume={(nextVol) => patchFields({ rsvpMusicVolume: nextVol })}
+          onApplyTrack={async (track) => {
+            await applyImmediateFields({
+              rsvpMusicUrl: track.url,
+              rsvpMusicTitle: track.title,
+              rsvpMusicMime: track.mimeType,
+              rsvpMusicEnabled: true,
+            });
+          }}
+          onDetachActive={async () => {
+            await applyImmediateFields({
+              rsvpMusicUrl: '',
+              rsvpMusicTitle: '',
+              rsvpMusicMime: '',
+              rsvpMusicEnabled: false,
+            });
+          }}
+        />
       </form>
     </motion.div>
   );

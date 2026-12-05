@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { jsPDF } from 'jspdf';
 import { domToCanvas } from 'modern-screenshot';
-import { buildQRPayload, Guest, parseEventDateParts, PublicEventInfo, WeddingSettings } from '../types';
+import { buildQRPayload, getEventDayFromDate, Guest, parseEventDateParts, PublicEventInfo, WeddingSettings } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import { Language, translate, translateGuestType } from '../i18n/translations';
 
@@ -85,6 +85,25 @@ function getDefaultModelPhotos() {
     cachedModelPhotosPromise = extractModelPhotos();
   }
   return cachedModelPhotosPromise;
+}
+
+async function resolveImageAsDataUrl(src?: string): Promise<string> {
+  const clean = String(src || '').trim();
+  if (!clean) return '';
+  if (clean.startsWith('data:image/')) return clean;
+  try {
+    const res = await fetch(clean);
+    if (!res.ok) return '';
+    const blob = await res.blob();
+    return await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+      reader.onerror = () => resolve('');
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return '';
+  }
 }
 
 async function waitForImagesLoaded(container: HTMLElement): Promise<void> {
@@ -243,7 +262,7 @@ export async function generateSinglePageInvitationPdf(
   const calendarCells = buildMonthGridMondayFirst(year, month);
   const qrPayload = buildQRPayload(guest);
 
-  const [modelPhotos, qrUrl] = await Promise.all([
+  const [modelPhotos, qrUrl, resolvedTop, resolvedBottom] = await Promise.all([
     getDefaultModelPhotos(),
     QRCode.toDataURL(qrPayload, {
       width: 420,
@@ -251,11 +270,12 @@ export async function generateSinglePageInvitationPdf(
       color: { dark: '#1a1816', light: '#ffffff' },
       errorCorrectionLevel: 'M',
     }),
+    resolveImageAsDataUrl(s.photoUrl),
+    resolveImageAsDataUrl(s.venuePhotoUrl),
   ]);
 
-  const topPhoto = s.photoUrl && s.photoUrl.startsWith('data:image/') ? s.photoUrl : modelPhotos.topPhoto;
-  const bottomPhoto =
-    s.venuePhotoUrl && s.venuePhotoUrl.startsWith('data:image/') ? s.venuePhotoUrl : modelPhotos.bottomPhoto;
+  const topPhoto = resolvedTop || modelPhotos.topPhoto;
+  const bottomPhoto = resolvedBottom || modelPhotos.bottomPhoto;
 
   pdf.setFillColor(255, 255, 255);
   pdf.rect(0, 0, W, H, 'F');
@@ -344,10 +364,11 @@ export async function generateSinglePageInvitationPdf(
   pdf.text(s.eventDate || '24 - 12 - 2026', cx, y, { align: 'center' });
   y += 12;
 
+  const resolvedPdfDay = getEventDayFromDate(s.eventDate || '24 - 12 - 2026', pdfLang) || s.eventDay || 'JEUDI';
   pdf.setFont('times', 'bold');
   pdf.setFontSize(20);
   pdf.setTextColor(125, 10, 10);
-  pdf.text((s.eventDay || 'JEUDI').toUpperCase(), cx, y, { align: 'center' });
+  pdf.text(resolvedPdfDay.toUpperCase(), cx, y, { align: 'center' });
   y += 6;
 
   const calX = 18;
@@ -620,6 +641,7 @@ export const InvitationSheet = forwardRef<HTMLElement, InvitationSheetProps>(fun
           <img
             src={topPhoto}
             alt={eventInfo.coupleNames || 'Jennifer & Arnold'}
+            referrerPolicy="no-referrer"
             className="w-full max-h-[290px] object-cover object-top mx-auto shadow-xs"
           />
         </div>
@@ -657,7 +679,7 @@ export const InvitationSheet = forwardRef<HTMLElement, InvitationSheetProps>(fun
           {eventInfo.eventDate || '24 - 12 - 2026'}
         </div>
         <div className="font-serif-display text-2xl font-bold tracking-widest text-[#800000] uppercase">
-          {eventInfo.eventDay || 'JEUDI'}
+          {getEventDayFromDate(eventInfo.eventDate || '24 - 12 - 2026', effectiveLang) || eventInfo.eventDay || 'JEUDI'}
         </div>
 
         <div className="mt-3 mx-auto max-w-[300px] rounded-2xl border border-[#7d0a0a] bg-white p-3 shadow-xs">
@@ -729,7 +751,7 @@ export const InvitationSheet = forwardRef<HTMLElement, InvitationSheetProps>(fun
       </div>
 
       {/* Personalized Guest & QR Card */}
-      <div className="px-10 pt-2 pb-4">
+      <div id="rsvp-qr-section" className="px-10 pt-2 pb-4 scroll-mt-20">
         <div className="bg-[#faf4ee] rounded-xl px-5 py-5 text-center space-y-3 border border-[#efe4d8]">
           <div>
             <div className="text-lg font-bold text-[#4b3216]">{guest.name}</div>
@@ -768,6 +790,7 @@ export const InvitationSheet = forwardRef<HTMLElement, InvitationSheetProps>(fun
           <img
             src={bottomPhoto}
             alt={eventInfo.coupleNames || 'Les mariés'}
+            referrerPolicy="no-referrer"
             className="relative mx-auto w-[250px] max-w-full rounded-t-3xl object-cover object-top"
           />
         )}

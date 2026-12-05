@@ -58,6 +58,11 @@
         "emailTemplateId": { "type": "string", "minLength": 0, "maxLength": 120 },
         "emailWebhookUrl": { "type": "string", "minLength": 0, "maxLength": 400 },
         "entranceAccessCode": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "rsvpMusicEnabled": { "type": "boolean" },
+        "rsvpMusicUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "rsvpMusicTitle": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "rsvpMusicMime": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "rsvpMusicVolume": { "type": "number" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "workspaceId", "allowedUids", "coupleNames", "eventDate", "updatedAt"]
@@ -90,6 +95,11 @@
         "footerText": { "type": "string", "minLength": 0, "maxLength": 400 },
         "entranceKeyHash": { "type": "string", "minLength": 0, "maxLength": 128 },
         "entranceSound": { "type": "boolean" },
+        "rsvpMusicEnabled": { "type": "boolean" },
+        "rsvpMusicUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "rsvpMusicTitle": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "rsvpMusicMime": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "rsvpMusicVolume": { "type": "number" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "coupleNames", "eventDate", "updatedAt"]
@@ -307,6 +317,41 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "workspaceId", "allowedUids", "scope", "label", "order", "updatedAt"]
+    },
+    "RsvpAudioTrack": {
+      "title": "RsvpAudioTrack",
+      "description": "Cloud-synced RSVP ambient audio track metadata (admin-managed, active track readable publicly)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "allowedUids": { "type": "array" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "originalName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "mimeType": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "sizeBytes": { "type": "number" },
+        "chunkCount": { "type": "number" },
+        "url": { "type": "string", "minLength": 10, "maxLength": 200 },
+        "uploadedBy": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "allowedUids", "title", "originalName", "mimeType", "sizeBytes", "chunkCount", "url", "uploadedBy", "updatedAt"]
+    },
+    "RsvpAudioChunk": {
+      "title": "RsvpAudioChunk",
+      "description": "Base64-encoded binary audio chunk under 500 KB for cross-instance RSVP playback",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "allowedUids": { "type": "array" },
+        "trackId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "index": { "type": "number" },
+        "data": { "type": "string", "minLength": 1, "maxLength": 500000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "allowedUids", "trackId", "index", "data", "updatedAt"]
     }
   },
   "firestore": {
@@ -365,6 +410,14 @@
     "/categories/{categoryId}": {
       "schema": { "$ref": "#/entities/CustomCategory" },
       "description": "Customizable category filters across modules"
+    },
+    "/rsvpAudioTracks/{trackId}": {
+      "schema": { "$ref": "#/entities/RsvpAudioTrack" },
+      "description": "RSVP soundtrack track metadata (publicly readable only while selected as active track)"
+    },
+    "/rsvpAudioTracks/{trackId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/RsvpAudioChunk" },
+      "description": "Chunked RSVP audio payload for reliable playback across all URLs and devices"
     }
   }
 }

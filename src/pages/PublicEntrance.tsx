@@ -47,6 +47,12 @@ import { translateCheckinResult, translateGuestType } from '../i18n/translations
 import { CheckinLog, parseQRPayload, PublicEventInfo, RsvpInvite, SyncStatus, WORKSPACE_ID } from '../types';
 import { exportEntranceControlPdf } from '../utils/pdfReports';
 import { EntranceSoundOutcome, playEntranceSound } from '../utils/sounds';
+import {
+  fetchServerPublicEvent,
+  readLocalPublicEvent,
+  subscribeLocalPublicEvent,
+  writeLocalPublicEvent,
+} from '../utils/localSettingsSync';
 
 const ENTRANCE_KEY_STORAGE = 'acm_entrance_key';
 
@@ -82,7 +88,7 @@ export function PublicEntrance() {
   const { isDark, toggleDark, loginWithGoogle, showToast } = useWedding();
 
   const [loading, setLoading] = useState(true);
-  const [eventInfo, setEventInfo] = useState<PublicEventInfo | null>(null);
+  const [eventInfo, setEventInfo] = useState<PublicEventInfo | null>(() => readLocalPublicEvent());
   const [verifiedHash, setVerifiedHash] = useState('');
   const [accessInput, setAccessInput] = useState('');
   const [gateError, setGateError] = useState('');
@@ -105,6 +111,7 @@ export function PublicEntrance() {
   const [deletingBusy, setDeletingBusy] = useState(false);
   const [undoStack, setUndoStack] = useState<CheckinUndoSnapshot[]>([]);
   const [redoStack, setRedoStack] = useState<CheckinUndoSnapshot[]>([]);
+  const [couplePhotoError, setCouplePhotoError] = useState(false);
 
   const [logs, setLogs] = useState<CheckinLog[]>([]);
 
@@ -135,52 +142,89 @@ export function PublicEntrance() {
     return () => window.clearTimeout(timer);
   }, [blinkingTarget]);
 
-  // Real-time listener on publicEvent/main
+  const syncEntranceHashFromEvent = useCallback(
+    async (ev: PublicEventInfo | null, isActive: () => boolean) => {
+      if (!ev?.entranceKeyHash) return;
+      const params = new URLSearchParams(window.location.search);
+      const urlKey = (params.get('key') || params.get('access') || '').trim();
+      let savedKey = '';
+      try {
+        savedKey = localStorage.getItem(ENTRANCE_KEY_STORAGE) || '';
+      } catch {
+        savedKey = '';
+      }
+
+      let matchedHash = '';
+      for (const candidate of [urlKey, savedKey]) {
+        if (!candidate) continue;
+        const h = await sha256Text(candidate);
+        if (!isActive()) return;
+        if (h === ev.entranceKeyHash) {
+          matchedHash = h;
+          try {
+            localStorage.setItem(ENTRANCE_KEY_STORAGE, candidate.trim().toUpperCase());
+          } catch {
+            // ignore
+          }
+          break;
+        }
+      }
+      setVerifiedHash((prev) => {
+        if (matchedHash) return matchedHash;
+        if (prev && prev === ev.entranceKeyHash) return prev;
+        return '';
+      });
+    },
+    [],
+  );
+
+  // Real-time listener on local public event + Firestore publicEvent/main
   useEffect(() => {
     let active = true;
+    let firestoreEventArrived = false;
+
+    const initialLocal = readLocalPublicEvent();
+    if (initialLocal) {
+      syncEntranceHashFromEvent(initialLocal, () => active).catch(() => undefined);
+    }
+
+    const unsubLocal = subscribeLocalPublicEvent((localEv) => {
+      if (!active) return;
+      setEventInfo(localEv);
+      syncEntranceHashFromEvent(localEv, () => active).catch(() => undefined);
+      setLoading(false);
+    });
+
+    fetchServerPublicEvent()
+      .then((serverEv) => {
+        if (!active) return;
+        if (serverEv && !firestoreEventArrived) {
+          setEventInfo(serverEv);
+          writeLocalPublicEvent(serverEv);
+          syncEntranceHashFromEvent(serverEv, () => active).catch(() => undefined);
+        }
+        if (serverEv) setLoading(false);
+      })
+      .catch(() => undefined);
+
     const unsub = onSnapshot(
       doc(db, 'publicEvent', 'main'),
       { includeMetadataChanges: true },
       async (snap) => {
         if (!active) return;
-        const ev = snap.exists() ? (snap.data() as PublicEventInfo) : null;
+        if (snap.exists() && !snap.metadata.fromCache) {
+          firestoreEventArrived = true;
+        }
+        const ev = snap.exists() ? (snap.data() as PublicEventInfo) : readLocalPublicEvent();
         setEventInfo(ev);
+        if (snap.exists()) {
+          writeLocalPublicEvent(snap.data() as PublicEventInfo);
+        }
         if (!snap.metadata.fromCache) {
           setLastSavedAt(new Date());
           setSyncStatus(typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'synced');
         }
-
-        if (ev?.entranceKeyHash) {
-          const params = new URLSearchParams(window.location.search);
-          const urlKey = (params.get('key') || params.get('access') || '').trim();
-          let savedKey = '';
-          try {
-            savedKey = localStorage.getItem(ENTRANCE_KEY_STORAGE) || '';
-          } catch {
-            savedKey = '';
-          }
-
-          let matchedHash = '';
-          for (const candidate of [urlKey, savedKey]) {
-            if (!candidate) continue;
-            const h = await sha256Text(candidate);
-            if (!active) return;
-            if (h === ev.entranceKeyHash) {
-              matchedHash = h;
-              try {
-                localStorage.setItem(ENTRANCE_KEY_STORAGE, candidate.trim().toUpperCase());
-              } catch {
-                // ignore
-              }
-              break;
-            }
-          }
-          setVerifiedHash((prev) => {
-            if (matchedHash) return matchedHash;
-            if (prev && prev === ev.entranceKeyHash) return prev;
-            return '';
-          });
-        }
+        await syncEntranceHashFromEvent(ev, () => active);
         if (active) setLoading(false);
       },
       () => {
@@ -192,9 +236,10 @@ export function PublicEntrance() {
     );
     return () => {
       active = false;
+      unsubLocal();
       unsub();
     };
-  }, []);
+  }, [syncEntranceHashFromEvent]);
 
   // Real-time Firestore listener on checkins synchronized with ACM Wedding Manager
   useEffect(() => {
@@ -233,7 +278,34 @@ export function PublicEntrance() {
   const handleSyncNow = useCallback(async () => {
     setSyncStatus('saving');
     try {
-      const evSnap = await getDocFromServer(doc(db, 'publicEvent', 'main'));
+      const retryServer = async <T,>(fn: () => Promise<T>): Promise<T> => {
+        let lastErr: unknown;
+        const delays = [0, 320, 750];
+        for (let i = 0; i < delays.length; i++) {
+          if (delays[i] > 0) await new Promise((r) => window.setTimeout(r, delays[i]));
+          try {
+            return await fn();
+          } catch (err) {
+            lastErr = err;
+            const code = (err as { code?: string })?.code ?? '';
+            const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
+            const isTransient =
+              code === 'unavailable' ||
+              code === 'deadline-exceeded' ||
+              code === 'aborted' ||
+              code === 'internal' ||
+              msg.includes('client is offline') ||
+              msg.includes('unavailable') ||
+              msg.includes('network');
+            if (!isTransient || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+              throw err;
+            }
+          }
+        }
+        throw lastErr;
+      };
+
+      const evSnap = await retryServer(() => getDocFromServer(doc(db, 'publicEvent', 'main')));
       if (evSnap.exists()) {
         setEventInfo(evSnap.data() as PublicEventInfo);
       }
@@ -243,7 +315,7 @@ export function PublicEntrance() {
           where('workspaceId', '==', WORKSPACE_ID),
           where('submittedEntranceHash', '==', verifiedHash),
         );
-        const snap = await getDocsFromServer(q);
+        const snap = await retryServer(() => getDocsFromServer(q));
         setLogs(sortCheckinsList(snap.docs.map((d) => d.data() as CheckinLog)));
       }
       setLastSavedAt(new Date());
@@ -849,13 +921,18 @@ export function PublicEntrance() {
     }
   };
 
+  const couplePhoto = eventInfo?.photoUrl || eventInfo?.venuePhotoUrl || '';
+
+  useEffect(() => {
+    setCouplePhotoError(false);
+  }, [couplePhoto]);
+
   if (loading) {
     return <PageScreenSkeleton />;
   }
 
   const coupleNames = eventInfo?.coupleNames || 'Jennifer & Arnold';
   const eventDate = eventInfo?.eventDate || '24 - 12 - 2026';
-  const couplePhoto = eventInfo?.photoUrl || eventInfo?.venuePhotoUrl || '';
 
   if (!verifiedHash) {
     return (
@@ -878,12 +955,13 @@ export function PublicEntrance() {
           className="w-full max-w-md acm-modal p-7 space-y-6"
         >
           <div className="text-center space-y-2.5">
-            {couplePhoto ? (
+            {couplePhoto && !couplePhotoError ? (
               <div className="mx-auto h-24 w-24 rounded-full p-0.5 bg-gradient-to-br from-[#F4EDE5] via-[#B88952] to-[#C98267] shadow-lg ring-4 ring-[#B88952]/15">
                 <img
                   src={couplePhoto}
                   alt={coupleNames}
                   referrerPolicy="no-referrer"
+                  onError={() => setCouplePhotoError(true)}
                   className="h-full w-full rounded-full object-cover"
                 />
               </div>
@@ -965,11 +1043,12 @@ export function PublicEntrance() {
       <header className="sticky top-0 z-30 border-b border-[#D9B8A7]/55 dark:border-[#6D5145]/45 acm-header-glass backdrop-blur-md">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            {couplePhoto ? (
+            {couplePhoto && !couplePhotoError ? (
               <img
                 src={couplePhoto}
                 alt={coupleNames}
                 referrerPolicy="no-referrer"
+                onError={() => setCouplePhotoError(true)}
                 className="h-10 w-10 rounded-full object-cover border-2 border-[#B88952] shrink-0 shadow-xs"
               />
             ) : (
@@ -1021,12 +1100,13 @@ export function PublicEntrance() {
 
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
             <div className="flex items-center gap-4 min-w-0">
-              {couplePhoto && (
+              {couplePhoto && !couplePhotoError && (
                 <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-full p-0.5 bg-gradient-to-br from-[#F4EDE5] via-[#B88952] to-[#C98267] shadow-lg shrink-0">
                   <img
                     src={couplePhoto}
                     alt={coupleNames}
                     referrerPolicy="no-referrer"
+                    onError={() => setCouplePhotoError(true)}
                     className="h-full w-full rounded-full object-cover"
                   />
                 </div>

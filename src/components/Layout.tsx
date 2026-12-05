@@ -139,11 +139,22 @@ export function Layout({ activePage, onNavigate, quotaExceeded, children }: Layo
   const displayName = user?.displayName || user?.email?.split('@')[0] || t('nav.organizer');
   const initials = displayName.charAt(0).toUpperCase();
 
-  const unseenCount = unseenRsvpIds.length;
-  const unseenGuests = useMemo(
-    () => guests.filter((g) => unseenRsvpIds.includes(g.id)).slice(0, 6),
-    [guests, unseenRsvpIds],
+  const unseenSet = useMemo(() => new Set(unseenRsvpIds), [unseenRsvpIds]);
+  const matchingUnseenGuests = useMemo(
+    () =>
+      guests
+        .filter(
+          (g) =>
+            (unseenSet.has(g.id) || unseenSet.has(g.code)) &&
+            (g.rsvp === 'Oui' || g.rsvp === 'Non'),
+        )
+        .sort((a, b) =>
+          `${b.rsvpDate || ''} ${b.rsvpTime || ''}`.localeCompare(`${a.rsvpDate || ''} ${a.rsvpTime || ''}`),
+        ),
+    [guests, unseenSet],
   );
+  const unseenCount = matchingUnseenGuests.length;
+  const unseenGuests = useMemo(() => matchingUnseenGuests.slice(0, 6), [matchingUnseenGuests]);
 
   const locale = lang === 'en' ? 'en-GB' : 'fr-FR';
   const rawDate = now.toLocaleDateString(locale, {

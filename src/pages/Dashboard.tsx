@@ -26,6 +26,7 @@ import {
   formatMoney,
   formatRsvpDeadline,
   PageId,
+  getEventDayFromDate,
   parseEventDateParts,
   ProgramItem,
 } from '../types';
@@ -130,11 +131,12 @@ export function Dashboard({ onNavigate }: DashboardProps) {
       });
     }
 
+    const unseenSet = new Set(unseenRsvpIds);
     const rsvpResponded = guests
       .filter((g) => g.rsvp === 'Oui' || g.rsvp === 'Non')
       .sort((a, b) => {
-        const aUnseen = unseenRsvpIds.includes(a.id) ? 1 : 0;
-        const bUnseen = unseenRsvpIds.includes(b.id) ? 1 : 0;
+        const aUnseen = unseenSet.has(a.id) || unseenSet.has(a.code) ? 1 : 0;
+        const bUnseen = unseenSet.has(b.id) || unseenSet.has(b.code) ? 1 : 0;
         if (aUnseen !== bUnseen) return bUnseen - aUnseen;
         return `${b.rsvpDate || ''} ${b.rsvpTime || ''}`.localeCompare(`${a.rsvpDate || ''} ${a.rsvpTime || ''}`);
       })
@@ -148,13 +150,20 @@ export function Dashboard({ onNavigate }: DashboardProps) {
         badge: g.rsvp === 'Oui' ? t('dash.rsvpConfirmedActivity') : t('dash.rsvpDeclinedActivity'),
         meta: g.rsvpDate ? `${g.rsvpDate}${g.rsvpTime ? ` · ${g.rsvpTime}` : ''}` : g.table ? `Table ${g.table}` : g.code,
         tone: g.rsvp === 'Oui' ? 'yes' : 'no',
-        isUnseen: unseenRsvpIds.includes(g.id),
+        isUnseen: unseenSet.has(g.id) || unseenSet.has(g.code),
         targetPage: 'rsvp',
       });
     }
 
     return items.slice(0, 6);
   }, [checkins, guests, unseenRsvpIds, t]);
+
+  const unseenConfirmedCount = useMemo(() => {
+    const unseenSet = new Set(unseenRsvpIds);
+    return guests.filter(
+      (g) => (unseenSet.has(g.id) || unseenSet.has(g.code)) && (g.rsvp === 'Oui' || g.rsvp === 'Non'),
+    ).length;
+  }, [guests, unseenRsvpIds]);
 
   const openAddProgram = () => {
     setEditingProgram(null);
@@ -265,7 +274,9 @@ export function Dashboard({ onNavigate }: DashboardProps) {
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[#F4EDE5]/90 pt-1">
                 <span className="inline-flex items-center gap-1.5">
                   <Calendar className="h-4 w-4 text-[#B88952]" aria-hidden="true" />
-                  {settings.eventDay ? `${settings.eventDay} ` : ''}
+                  {(getEventDayFromDate(settings.eventDate, lang) || settings.eventDay)
+                    ? `${getEventDayFromDate(settings.eventDate, lang) || settings.eventDay} `
+                    : ''}
                   {settings.eventDate}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
@@ -516,8 +527,8 @@ export function Dashboard({ onNavigate }: DashboardProps) {
               </div>
               <div className="mt-1 text-sm font-bold text-[#171515] dark:text-[#F4EDE5]">{stats.rsvpDeadline}</div>
               <div className="text-[11px] text-[#6D5145] dark:text-[#D9B8A7]/75 mt-0.5">
-                {unseenRsvpIds.length > 0
-                  ? t('dash.unseenRsvpInfo', { count: unseenRsvpIds.length })
+                {unseenConfirmedCount > 0
+                  ? t('dash.unseenRsvpInfo', { count: unseenConfirmedCount })
                   : t('dash.allRsvpReviewed')}
               </div>
             </button>

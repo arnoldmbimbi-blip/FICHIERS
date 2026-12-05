@@ -40,14 +40,17 @@ export function RSVP() {
     : `${window.location.origin}${window.location.pathname}`;
 
   const unseenSet = useMemo(() => new Set(unseenRsvpIds), [unseenRsvpIds]);
-  const isGuestUnseen = (g: Guest) => unseenSet.has(g.id) || unseenSet.has(g.code);
+  const isGuestUnseen = (g: Guest) =>
+    (unseenSet.has(g.id) || unseenSet.has(g.code)) && (g.rsvp === 'Oui' || g.rsvp === 'Non');
 
   const counts = useMemo(
     () => ({
       oui: guests.filter((g) => g.rsvp === 'Oui').length,
       non: guests.filter((g) => g.rsvp === 'Non').length,
       wait: guests.filter((g) => g.rsvp === 'En attente').length,
-      unseen: guests.filter((g) => unseenSet.has(g.id) || unseenSet.has(g.code)).length,
+      unseen: guests.filter(
+        (g) => (unseenSet.has(g.id) || unseenSet.has(g.code)) && (g.rsvp === 'Oui' || g.rsvp === 'Non'),
+      ).length,
     }),
     [guests, unseenSet],
   );
@@ -55,7 +58,9 @@ export function RSVP() {
   const filtered = useMemo(() => {
     const list = guests.filter((g) => {
       if (filter === 'ALL') return true;
-      if (filter === 'NEW') return unseenSet.has(g.id) || unseenSet.has(g.code);
+      if (filter === 'NEW') {
+        return (unseenSet.has(g.id) || unseenSet.has(g.code)) && (g.rsvp === 'Oui' || g.rsvp === 'Non');
+      }
       return g.rsvp === filter;
     });
     // Sort unseen newly submitted RSVPs first for immediate visibility

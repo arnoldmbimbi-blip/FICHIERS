@@ -100,7 +100,8 @@ service cloud.firestore {
           'ceremonyLat', 'ceremonyLng', 'partyTime', 'partyPlace', 'partyAddress', 'inviteText1',
           'inviteText2', 'footerText', 'emailEnabled', 'notifySound', 'entranceSound', 'emailProvider',
           'emailNotifyTo', 'emailPublicKey', 'emailServiceId', 'emailTemplateId', 'emailWebhookUrl',
-          'entranceAccessCode', 'updatedAt'
+          'entranceAccessCode', 'rsvpMusicEnabled', 'rsvpMusicUrl', 'rsvpMusicTitle', 'rsvpMusicMime',
+          'rsvpMusicVolume', 'updatedAt'
         ])
         && isValidId(data.id)
         && hasValidWorkspaceMeta(data)
@@ -139,6 +140,11 @@ service cloud.firestore {
         && isOptionalString(data, 'emailTemplateId', 120)
         && isOptionalString(data, 'emailWebhookUrl', 400)
         && isOptionalString(data, 'entranceAccessCode', 64)
+        && isOptionalBool(data, 'rsvpMusicEnabled')
+        && isOptionalString(data, 'rsvpMusicUrl', 500)
+        && isOptionalString(data, 'rsvpMusicTitle', 160)
+        && isOptionalString(data, 'rsvpMusicMime', 80)
+        && (!('rsvpMusicVolume' in data) || (data.rsvpMusicVolume is number && data.rsvpMusicVolume >= 0 && data.rsvpMusicVolume <= 1))
         && data.updatedAt == request.time;
     }
 
@@ -148,7 +154,8 @@ service cloud.firestore {
           'id', 'coupleNames', 'eventDate', 'eventDay', 'venue', 'address', 'venueLat', 'venueLng',
           'ceremonyTime', 'ceremonyPlace', 'ceremonyAddress', 'ceremonyLat', 'ceremonyLng',
           'partyTime', 'partyPlace', 'partyAddress', 'photoUrl', 'venuePhotoUrl', 'inviteText1', 'inviteText2',
-          'footerText', 'entranceKeyHash', 'entranceSound', 'updatedAt'
+          'footerText', 'entranceKeyHash', 'entranceSound', 'rsvpMusicEnabled', 'rsvpMusicUrl',
+          'rsvpMusicTitle', 'rsvpMusicMime', 'rsvpMusicVolume', 'updatedAt'
         ])
         && data.id == 'main'
         && data.coupleNames is string && data.coupleNames.size() >= 1 && data.coupleNames.size() <= 120
@@ -173,6 +180,11 @@ service cloud.firestore {
         && isOptionalString(data, 'footerText', 400)
         && isOptionalString(data, 'entranceKeyHash', 128)
         && isOptionalBool(data, 'entranceSound')
+        && isOptionalBool(data, 'rsvpMusicEnabled')
+        && isOptionalString(data, 'rsvpMusicUrl', 500)
+        && isOptionalString(data, 'rsvpMusicTitle', 160)
+        && isOptionalString(data, 'rsvpMusicMime', 80)
+        && (!('rsvpMusicVolume' in data) || (data.rsvpMusicVolume is number && data.rsvpMusicVolume >= 0 && data.rsvpMusicVolume <= 1))
         && data.updatedAt == request.time;
     }
 
@@ -362,6 +374,47 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
+    function isActivePublicTrack(trackId) {
+      return exists(/databases/$(database)/documents/publicEvent/main)
+        && 'rsvpMusicEnabled' in get(/databases/$(database)/documents/publicEvent/main).data
+        && get(/databases/$(database)/documents/publicEvent/main).data.rsvpMusicEnabled == true
+        && 'rsvpMusicUrl' in get(/databases/$(database)/documents/publicEvent/main).data
+        && get(/databases/$(database)/documents/publicEvent/main).data.rsvpMusicUrl == ('fs-audio://' + trackId);
+    }
+
+    function isValidAudioTrack(data) {
+      return data.keys().hasAll([
+          'id', 'workspaceId', 'allowedUids', 'title', 'originalName',
+          'mimeType', 'sizeBytes', 'chunkCount', 'url', 'uploadedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'workspaceId', 'allowedUids', 'title', 'originalName',
+          'mimeType', 'sizeBytes', 'chunkCount', 'url', 'uploadedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && hasValidWorkspaceMeta(data)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.originalName is string && data.originalName.size() >= 1 && data.originalName.size() <= 200
+        && data.mimeType is string && data.mimeType.size() >= 3 && data.mimeType.size() <= 80
+        && data.sizeBytes is number && data.sizeBytes >= 16 && data.sizeBytes <= 16000000
+        && data.chunkCount is number && data.chunkCount >= 1 && data.chunkCount <= 50
+        && data.url is string && data.url == ('fs-audio://' + data.id)
+        && data.uploadedBy is string && data.uploadedBy.size() >= 3 && data.uploadedBy.size() <= 200
+        && (!('createdAt' in data) || data.createdAt is timestamp)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAudioChunk(data, trackId) {
+      return data.keys().hasAll(['id', 'workspaceId', 'allowedUids', 'trackId', 'index', 'data', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'allowedUids', 'trackId', 'index', 'data', 'updatedAt'])
+        && isValidId(data.id)
+        && hasValidWorkspaceMeta(data)
+        && data.trackId is string && data.trackId == trackId
+        && data.index is number && data.index >= 0 && data.index <= 49
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 500000
+        && data.updatedAt == request.time;
+    }
+
     // =====================================================
     // 4. COLLECTION MATCH BLOCKS (Complete Coverage)
     // =====================================================
@@ -400,7 +453,8 @@ service cloud.firestore {
             'ceremonyLat', 'ceremonyLng', 'partyTime', 'partyPlace', 'partyAddress', 'inviteText1',
             'inviteText2', 'footerText', 'emailEnabled', 'notifySound', 'entranceSound', 'emailProvider',
             'emailNotifyTo', 'emailPublicKey', 'emailServiceId', 'emailTemplateId', 'emailWebhookUrl',
-            'entranceAccessCode', 'updatedAt'
+            'entranceAccessCode', 'rsvpMusicEnabled', 'rsvpMusicUrl', 'rsvpMusicTitle', 'rsvpMusicMime',
+            'rsvpMusicVolume', 'updatedAt'
           ])
           && incoming().diff(existing()).changedKeys().hasOnly([
             'allowedUids', 'coupleNames', 'eventDate', 'eventDay', 'eventTime',
@@ -409,7 +463,8 @@ service cloud.firestore {
             'ceremonyLat', 'ceremonyLng', 'partyTime', 'partyPlace', 'partyAddress', 'inviteText1',
             'inviteText2', 'footerText', 'emailEnabled', 'notifySound', 'entranceSound', 'emailProvider',
             'emailNotifyTo', 'emailPublicKey', 'emailServiceId', 'emailTemplateId', 'emailWebhookUrl',
-            'entranceAccessCode', 'updatedAt'
+            'entranceAccessCode', 'rsvpMusicEnabled', 'rsvpMusicUrl', 'rsvpMusicTitle', 'rsvpMusicMime',
+            'rsvpMusicVolume', 'updatedAt'
           ])
       );
       allow delete: if isValidId(settingId) && isAdmin();
@@ -426,13 +481,15 @@ service cloud.firestore {
             'id', 'coupleNames', 'eventDate', 'eventDay', 'venue', 'address', 'venueLat', 'venueLng',
             'ceremonyTime', 'ceremonyPlace', 'ceremonyAddress', 'ceremonyLat', 'ceremonyLng',
             'partyTime', 'partyPlace', 'partyAddress', 'photoUrl', 'venuePhotoUrl', 'inviteText1', 'inviteText2',
-            'footerText', 'entranceKeyHash', 'entranceSound', 'updatedAt'
+            'footerText', 'entranceKeyHash', 'entranceSound', 'rsvpMusicEnabled', 'rsvpMusicUrl',
+            'rsvpMusicTitle', 'rsvpMusicMime', 'rsvpMusicVolume', 'updatedAt'
           ])
           && incoming().diff(existing()).changedKeys().hasOnly([
             'coupleNames', 'eventDate', 'eventDay', 'venue', 'address', 'venueLat', 'venueLng',
             'ceremonyTime', 'ceremonyPlace', 'ceremonyAddress', 'ceremonyLat', 'ceremonyLng',
             'partyTime', 'partyPlace', 'partyAddress', 'photoUrl', 'venuePhotoUrl', 'inviteText1', 'inviteText2',
-            'footerText', 'entranceKeyHash', 'entranceSound', 'updatedAt'
+            'footerText', 'entranceKeyHash', 'entranceSound', 'rsvpMusicEnabled', 'rsvpMusicUrl',
+            'rsvpMusicTitle', 'rsvpMusicMime', 'rsvpMusicVolume', 'updatedAt'
           ])
       );
       allow delete: if eventId == 'main' && isAdmin();
@@ -655,6 +712,11 @@ service cloud.firestore {
           && 'submittedEntranceHash' in existing()
           && existing().submittedEntranceHash is string
           && existing().submittedEntranceHash.size() == 64
+          && exists(/databases/$(database)/documents/publicEvent/main)
+          && 'entranceKeyHash' in get(/databases/$(database)/documents/publicEvent/main).data
+          && get(/databases/$(database)/documents/publicEvent/main).data.entranceKeyHash is string
+          && get(/databases/$(database)/documents/publicEvent/main).data.entranceKeyHash.size() == 64
+          && get(/databases/$(database)/documents/publicEvent/main).data.entranceKeyHash == existing().submittedEntranceHash
         );
       allow create: if isValidId(checkinId) && isValidCheckinLog(incoming())
         && incoming().id == checkinId && incoming().createdAt == request.time
@@ -676,7 +738,7 @@ service cloud.firestore {
           && incoming().id == existing().id
           && incoming().workspaceId == existing().workspaceId
           && incoming().createdAt == existing().createdAt
-          && incoming().diff(existing()).affectedKeys().hasOnly(['submittedEntranceHash'])
+          && incoming().diff(existing()).affectedKeys().hasOnly(['allowedUids', 'submittedEntranceHash'])
       );
       allow delete: if isValidId(checkinId) && (
         isAdmin()
@@ -704,6 +766,35 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly(['allowedUids', 'scope', 'label', 'color', 'order', 'updatedAt'])
       );
       allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    // Cloud-Synced RSVP Ambient Audio Tracks & Chunks
+    match /rsvpAudioTracks/{trackId} {
+      allow get: if isValidId(trackId) && (isAdmin() || isActivePublicTrack(trackId));
+      allow list: if canListWorkspaceDoc();
+      allow create: if isValidId(trackId) && isAdmin() && isValidAudioTrack(incoming())
+        && incoming().id == trackId && incoming().createdAt == request.time;
+      allow update: if isValidId(trackId) && isValidAudioTrack(incoming()) && (
+        isAdmin()
+          && incoming().id == existing().id
+          && incoming().workspaceId == existing().workspaceId
+          && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['allowedUids', 'title', 'updatedAt'])
+      );
+      allow delete: if isValidId(trackId) && isAdmin();
+
+      match /chunks/{chunkId} {
+        allow get: if isValidId(trackId) && isValidId(chunkId)
+          && exists(/databases/$(database)/documents/rsvpAudioTracks/$(trackId))
+          && (isAdmin() || isActivePublicTrack(trackId));
+        allow list: if isValidId(trackId) && isAdmin();
+        allow create: if isValidId(trackId) && isValidId(chunkId) && isAdmin()
+          && isValidAudioChunk(incoming(), trackId)
+          && incoming().id == chunkId
+          && existsAfter(/databases/$(database)/documents/rsvpAudioTracks/$(trackId));
+        allow update: if false;
+        allow delete: if isValidId(trackId) && isValidId(chunkId) && isAdmin();
+      }
     }
   }
 }

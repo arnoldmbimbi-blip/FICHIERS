@@ -12,6 +12,8 @@ import {
   doc,
   getDoc,
   getDocFromServer,
+  getDocsFromServer,
+  limit,
   onSnapshot,
   query,
   serverTimestamp,
@@ -20,6 +22,9 @@ import {
   updateDoc,
   where,
   writeBatch,
+  DocumentData,
+  DocumentReference,
+  Query,
   QueryConstraint,
 } from 'firebase/firestore';
 import {
@@ -66,6 +71,16 @@ import {
   phonesMatch,
 } from '../types';
 import { ensureAudioUnlocked, playRsvpNotificationSound } from '../utils/sounds';
+import {
+  buildPublicEventSnapshot,
+  clearLocalSettings,
+  fetchServerLocalSettings,
+  pushServerLocalSettings,
+  readLocalSettings,
+  subscribeLocalSettings,
+  writeLocalPublicEvent,
+  writeLocalSettings,
+} from '../utils/localSettingsSync';
 import { useLanguage } from './LanguageContext';
 
 export interface ToastMessage {
@@ -170,11 +185,117 @@ function finiteNum(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
+function clampNum(value: unknown, min: number, max: number, fallback: number): number {
+  const n = typeof value === 'number' && Number.isFinite(value) ? value : Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+function isValidDocId(id: string): boolean {
+  return /^[a-zA-Z0-9_-]{1,128}$/.test(id);
+}
+
+function isValidDocCode(code: string): boolean {
+  return /^[a-zA-Z0-9_-]{3,30}$/.test(code);
+}
+
+async function commitBatchedOps(
+  ops: Array<(batch: ReturnType<typeof writeBatch>) => void>,
+  chunkSize = 350,
+): Promise<void> {
+  for (let i = 0; i < ops.length; i += chunkSize) {
+    const batch = writeBatch(db);
+    ops.slice(i, i + chunkSize).forEach((fn) => fn(batch));
+    await batch.commit();
+  }
+}
+
+function isPermDeniedError(err: unknown): boolean {
+  const code = (err as { code?: string })?.code ?? '';
+  const msg = err instanceof Error ? err.message : String(err);
+  return (
+    code === 'permission-denied' ||
+    msg.includes('Missing or insufficient permissions') ||
+    msg.includes('PERMISSION_DENIED')
+  );
+}
+
+function isTransientFirestoreError(err: unknown): boolean {
+  const code = (err as { code?: string })?.code ?? '';
+  const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
+  return (
+    code === 'unavailable' ||
+    code === 'deadline-exceeded' ||
+    code === 'aborted' ||
+    code === 'internal' ||
+    code === 'resource-exhausted' ||
+    msg.includes('client is offline') ||
+    msg.includes('unavailable') ||
+    msg.includes('deadline') ||
+    msg.includes('network')
+  );
+}
+
+function sleepMs(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+async function getDocServerWithRetry<AppModelType, DbModelType extends DocumentData>(
+  ref: DocumentReference<AppModelType, DbModelType>,
+) {
+  let lastErr: unknown;
+  const delays = [0, 320, 750];
+  for (let i = 0; i < delays.length; i++) {
+    if (delays[i] > 0) await sleepMs(delays[i]);
+    try {
+      return await getDocFromServer(ref);
+    } catch (err) {
+      lastErr = err;
+      if (!isTransientFirestoreError(err) || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+        throw err;
+      }
+    }
+  }
+  throw lastErr;
+}
+
+async function getDocsServerWithRetry<AppModelType, DbModelType extends DocumentData>(
+  q: Query<AppModelType, DbModelType>,
+) {
+  let lastErr: unknown;
+  const delays = [0, 320, 750];
+  for (let i = 0; i < delays.length; i++) {
+    if (delays[i] > 0) await sleepMs(delays[i]);
+    try {
+      return await getDocsFromServer(q);
+    } catch (err) {
+      lastErr = err;
+      if (!isTransientFirestoreError(err) || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+        throw err;
+      }
+    }
+  }
+  throw lastErr;
+}
+
 function getCheckinSortMs(c: CheckinLog): number {
   const ts = c.createdAt as { toMillis?: () => number; seconds?: number } | undefined;
   if (ts && typeof ts.toMillis === 'function') return ts.toMillis();
   if (ts && typeof ts.seconds === 'number') return ts.seconds * 1000;
   return 0;
+}
+
+function isGuestSubmittedConfirmation(inv: RsvpInvite): boolean {
+  return Boolean(
+    inv.locked &&
+      (inv.rsvp === 'Oui' || inv.rsvp === 'Non') &&
+      typeof inv.submittedPhoneHash === 'string' &&
+      inv.submittedPhoneHash.trim().length > 0,
+  );
+}
+
+function getGuestConfirmationSignature(inv: RsvpInvite): string {
+  return `${inv.rsvp}:${inv.rsvpDate || ''}:${inv.rsvpTime || ''}:${inv.submittedPhoneHash || ''}`;
 }
 
 function reconcileGuestsWithInvites(baseGuests: Guest[], invites: RsvpInvite[]): Guest[] {
@@ -255,6 +376,11 @@ function buildSettingsDoc(s: WeddingSettings, allowedUids: string[]) {
     emailTemplateId: clampStr(s.emailTemplateId ?? '', 120),
     emailWebhookUrl: clampStr(s.emailWebhookUrl ?? '', 400),
     entranceAccessCode: clampStr(s.entranceAccessCode ?? '', 64),
+    rsvpMusicEnabled: Boolean(s.rsvpMusicEnabled),
+    rsvpMusicUrl: clampStr(s.rsvpMusicUrl ?? '', 500),
+    rsvpMusicTitle: clampStr(s.rsvpMusicTitle ?? '', 160),
+    rsvpMusicMime: clampStr(s.rsvpMusicMime ?? '', 80),
+    rsvpMusicVolume: Math.min(1, Math.max(0, typeof s.rsvpMusicVolume === 'number' && Number.isFinite(s.rsvpMusicVolume) ? s.rsvpMusicVolume : 0.7)),
     updatedAt: serverTimestamp(),
   });
 }
@@ -284,8 +410,60 @@ function buildPublicEventDoc(s: WeddingSettings, entranceKeyHash?: string) {
     footerText: clampStr(s.footerText ?? '', 400),
     entranceKeyHash: clampStr(entranceKeyHash ?? '', 128),
     entranceSound: s.entranceSound !== false,
+    rsvpMusicEnabled: Boolean(s.rsvpMusicEnabled),
+    rsvpMusicUrl: clampStr(s.rsvpMusicUrl ?? '', 500),
+    rsvpMusicTitle: clampStr(s.rsvpMusicTitle ?? '', 160),
+    rsvpMusicMime: clampStr(s.rsvpMusicMime ?? '', 80),
+    rsvpMusicVolume: Math.min(1, Math.max(0, typeof s.rsvpMusicVolume === 'number' && Number.isFinite(s.rsvpMusicVolume) ? s.rsvpMusicVolume : 0.7)),
     updatedAt: serverTimestamp(),
   });
+}
+
+function doesPublicEventNeedSync(
+  current: Record<string, unknown> | null,
+  expected: Record<string, unknown>,
+): boolean {
+  if (!current) return true;
+  const strKeys = [
+    'coupleNames',
+    'eventDate',
+    'eventDay',
+    'venue',
+    'address',
+    'ceremonyTime',
+    'ceremonyPlace',
+    'ceremonyAddress',
+    'partyTime',
+    'partyPlace',
+    'partyAddress',
+    'photoUrl',
+    'venuePhotoUrl',
+    'inviteText1',
+    'inviteText2',
+    'footerText',
+    'entranceKeyHash',
+    'rsvpMusicUrl',
+    'rsvpMusicTitle',
+    'rsvpMusicMime',
+  ];
+  for (const key of strKeys) {
+    if (String(current[key] ?? '') !== String(expected[key] ?? '')) {
+      return true;
+    }
+  }
+  const numKeys = ['venueLat', 'venueLng', 'ceremonyLat', 'ceremonyLng', 'rsvpMusicVolume'];
+  for (const key of numKeys) {
+    const curVal = typeof current[key] === 'number' && Number.isFinite(current[key]) ? current[key] : undefined;
+    const expVal = typeof expected[key] === 'number' && Number.isFinite(expected[key]) ? expected[key] : undefined;
+    if (curVal !== expVal) return true;
+  }
+  if (Boolean(current.entranceSound !== false) !== Boolean(expected.entranceSound !== false)) {
+    return true;
+  }
+  if (Boolean(current.rsvpMusicEnabled) !== Boolean(expected.rsvpMusicEnabled)) {
+    return true;
+  }
+  return false;
 }
 
 export function WeddingProvider({ children }: { children: React.ReactNode }) {
@@ -307,10 +485,14 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
     }
   });
 
-  const [settings, setSettings] = useState<WeddingSettings>({
-    ...DEFAULT_SETTINGS,
-    workspaceId: WORKSPACE_ID,
-    allowedUids: ['primary'],
+  const [settings, setSettings] = useState<WeddingSettings>(() => {
+    const local = readLocalSettings();
+    if (local) return local;
+    return {
+      ...DEFAULT_SETTINGS,
+      workspaceId: WORKSPACE_ID,
+      allowedUids: ['primary'],
+    };
   });
   const [programs, setPrograms] = useState<ProgramItem[]>([]);
   const [guests, setGuests] = useState<Guest[]>([]);
@@ -338,6 +520,8 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
 
   const seededRef = useRef(false);
   const entranceCodeSyncedRef = useRef(false);
+  const publicEventSyncedRef = useRef(false);
+  const localServerSyncedRef = useRef(false);
   const guestsRef = useRef<Guest[]>([]);
   guestsRef.current = guests;
   const rawGuestsRef = useRef<Guest[]>([]);
@@ -351,6 +535,8 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
   const tRef = useRef(t);
   tRef.current = t;
   const inFlightSettingsWritesRef = useRef(0);
+  const settingsWriteSeqRef = useRef(0);
+  const activeSettingsWriteRef = useRef<Promise<void> | null>(null);
   const pendingSettingsFlushRef = useRef<(() => WeddingSettings | null) | null>(null);
 
   useEffect(() => {
@@ -364,6 +550,23 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
       // ignore storage failure
     }
   }, [unseenRsvpIds]);
+
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'acm_unseen_rsvps') {
+        try {
+          const parsed = e.newValue ? JSON.parse(e.newValue) : [];
+          setUnseenRsvpIds(
+            Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [],
+          );
+        } catch {
+          setUnseenRsvpIds([]);
+        }
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   const markRsvpSeen = useCallback((guestIdOrCode: string) => {
     const match = guestsRef.current.find(
@@ -463,11 +666,11 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
     const set = new Set<string>();
     if (user?.uid) set.add(user.uid);
     admins.forEach((a) => {
-      if (a.uid) set.add(a.uid);
+      if (typeof a.uid === 'string' && a.uid.trim()) set.add(a.uid.trim());
     });
     if (settings.allowedUids) {
       settings.allowedUids.forEach((u) => {
-        if (u && u !== 'primary') set.add(u);
+        if (typeof u === 'string' && u.trim() && u !== 'primary') set.add(u.trim());
       });
     }
     if (set.size === 0) set.add('primary');
@@ -519,7 +722,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
   );
 
   const buildRsvpInvitePayload = useCallback(
-    async (g: Guest, eventDateOverride?: string) => {
+    async (g: Guest, eventDateOverride?: string, preservedSubmittedPhoneHash?: string) => {
       const phoneHash = await sha256Digits(g.phone);
       const deadline = getRsvpDeadlineDate(eventDateOverride || settings.eventDate);
       return stripUndefined({
@@ -538,6 +741,10 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
         locked: Boolean(g.locked),
         invitationActive: Boolean(g.invitationActive ?? g.rsvp === 'Oui'),
         qrToken: clampStr(g.qrToken ?? '', 64),
+        submittedPhoneHash:
+          Boolean(g.locked) && preservedSubmittedPhoneHash
+            ? clampStr(preservedSubmittedPhoneHash, 128)
+            : undefined,
         checkedIn: Boolean(g.checkedIn),
         checkedInAt: clampStr(g.checkedInAt ?? '', 60),
         expiresAt: Timestamp.fromDate(deadline),
@@ -548,92 +755,225 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
   );
 
   const seedInitialWorkspace = useCallback(
-    async (uid: string) => {
+    async (uid: string, options?: { onlyIfMissing?: boolean }) => {
+      const onlyIfMissing = options?.onlyIfMissing ?? true;
       const uids = [uid];
-      const batch = writeBatch(db);
+      const localFallback = readLocalSettings();
       const initialSettings: WeddingSettings = {
         ...DEFAULT_SETTINGS,
+        ...(localFallback ?? {}),
+        id: 'main',
         workspaceId: WORKSPACE_ID,
         allowedUids: uids,
       };
       const entranceKeyHash = await sha256Text(initialSettings.entranceAccessCode || 'JA2026');
-      batch.set(doc(db, 'settings', 'main'), buildSettingsDoc(initialSettings, uids));
-      batch.set(doc(db, 'publicEvent', 'main'), buildPublicEventDoc(initialSettings, entranceKeyHash));
-      batch.set(
-        doc(db, 'budgetPlanned', 'bp1'),
-        { id: 'bp1', workspaceId: WORKSPACE_ID, allowedUids: uids, amount: 3500, updatedAt: serverTimestamp() },
-      );
 
-      for (const p of DEFAULT_PROGRAMS) {
-        batch.set(doc(db, 'programs', p.id), { ...p, workspaceId: WORKSPACE_ID, allowedUids: uids, updatedAt: serverTimestamp() });
-      }
-      for (const t of DEFAULT_TABLES) {
-        batch.set(doc(db, 'tables', t.id), { ...t, workspaceId: WORKSPACE_ID, allowedUids: uids, updatedAt: serverTimestamp() });
-      }
-      for (const b of DEFAULT_BUDGET) {
-        batch.set(doc(db, 'budget', b.id), { ...b, workspaceId: WORKSPACE_ID, allowedUids: uids, updatedAt: serverTimestamp() });
-      }
-      for (const inv of DEFAULT_INVOICES) {
-        batch.set(doc(db, 'invoices', inv.id), { ...inv, workspaceId: WORKSPACE_ID, allowedUids: uids, updatedAt: serverTimestamp() });
-      }
-      for (const pr of DEFAULT_PROVIDERS) {
-        batch.set(doc(db, 'providers', pr.id), { ...pr, workspaceId: WORKSPACE_ID, allowedUids: uids, updatedAt: serverTimestamp() });
-      }
-      for (const c of DEFAULT_CONSUMPTION) {
-        batch.set(doc(db, 'consumption', c.id), { ...c, workspaceId: WORKSPACE_ID, allowedUids: uids, updatedAt: serverTimestamp() });
-      }
-      for (const ch of DEFAULT_CHECKINS) {
-        let exists = false;
+      const writeSingleDocSafe = async (
+        colName: string,
+        docId: string,
+        payload: Record<string, unknown>,
+        skipIfExists: boolean,
+      ) => {
+        const ref = doc(db, colName, docId);
+        if (skipIfExists) {
+          try {
+            const existingSnap = await getDocFromServer(ref);
+            if (existingSnap.exists()) return;
+          } catch {
+            // proceed to write attempt
+          }
+        }
         try {
-          exists = (await getDoc(doc(db, 'checkins', ch.id))).exists();
-        } catch {
-          exists = false;
+          await setDoc(ref, payload);
+        } catch (err) {
+          if (isPermDeniedError(err)) {
+            await deleteDoc(ref).catch(() => undefined);
+            await setDoc(ref, payload);
+          } else {
+            throw err;
+          }
         }
-        if (!exists) {
-          batch.set(doc(db, 'checkins', ch.id), {
-            ...ch,
-            workspaceId: WORKSPACE_ID,
-            allowedUids: uids,
-            submittedEntranceHash: entranceKeyHash,
-            createdAt: serverTimestamp(),
-          });
+      };
+
+      const seedCollectionSafe = async (
+        colName: string,
+        items: Array<{ id: string; data: Record<string, unknown> }>,
+      ) => {
+        if (items.length === 0) return;
+        if (onlyIfMissing) {
+          try {
+            const existingSnap = await getDocsFromServer(
+              query(collection(db, colName), where('workspaceId', '==', WORKSPACE_ID), limit(1)),
+            );
+            if (!existingSnap.empty) return;
+          } catch {
+            // fall through to per-doc safety
+          }
         }
-      }
-      for (const cat of DEFAULT_CATEGORIES) {
-        batch.set(doc(db, 'categories', cat.id), { ...cat, workspaceId: WORKSPACE_ID, allowedUids: uids, updatedAt: serverTimestamp() });
-      }
-      for (const g of DEFAULT_GUESTS) {
-        const guestFull: Guest = { ...g, workspaceId: WORKSPACE_ID, allowedUids: uids };
-        batch.set(doc(db, 'guests', g.id), stripUndefined({ ...guestFull, updatedAt: serverTimestamp() }));
-        const phoneHash = await sha256Digits(g.phone);
-        batch.set(
-          doc(db, 'rsvpInvites', g.code),
-          stripUndefined({
-            code: g.code,
-            workspaceId: WORKSPACE_ID,
-            allowedUids: uids,
-            guestId: g.id,
-            name: g.name,
-            type: g.type,
-            table: g.table ?? '',
-            phoneHash,
-            rsvp: g.rsvp,
-            rsvpDate: g.rsvpDate ?? '',
-            rsvpTime: g.rsvpTime ?? '',
-            message: g.message ?? '',
-            locked: Boolean(g.locked),
-            invitationActive: Boolean(g.invitationActive),
-            qrToken: g.qrToken ?? '',
-            checkedIn: Boolean(g.checkedIn),
-            checkedInAt: g.checkedInAt ?? '',
-            expiresAt: Timestamp.fromDate(getRsvpDeadlineDate(DEFAULT_SETTINGS.eventDate)),
-            updatedAt: serverTimestamp(),
-          }),
-        );
-      }
+        try {
+          const batch = writeBatch(db);
+          for (const item of items) {
+            batch.set(doc(db, colName, item.id), item.data);
+          }
+          await batch.commit();
+        } catch (err) {
+          if (!isPermDeniedError(err)) throw err;
+          for (const item of items) {
+            await writeSingleDocSafe(colName, item.id, item.data, onlyIfMissing);
+          }
+        }
+      };
 
       try {
-        await batch.commit();
+        await writeSingleDocSafe(
+          'settings',
+          'main',
+          buildSettingsDoc(initialSettings, uids),
+          false,
+        );
+        await writeSingleDocSafe(
+          'publicEvent',
+          'main',
+          buildPublicEventDoc(initialSettings, entranceKeyHash),
+          onlyIfMissing,
+        );
+        await writeSingleDocSafe(
+          'budgetPlanned',
+          'bp1',
+          { id: 'bp1', workspaceId: WORKSPACE_ID, allowedUids: uids, amount: 3500, updatedAt: serverTimestamp() },
+          onlyIfMissing,
+        );
+
+        await seedCollectionSafe(
+          'programs',
+          DEFAULT_PROGRAMS.map((p) => ({
+            id: p.id,
+            data: { ...p, workspaceId: WORKSPACE_ID, allowedUids: uids, updatedAt: serverTimestamp() },
+          })),
+        );
+        await seedCollectionSafe(
+          'tables',
+          DEFAULT_TABLES.map((t) => ({
+            id: t.id,
+            data: { ...t, workspaceId: WORKSPACE_ID, allowedUids: uids, updatedAt: serverTimestamp() },
+          })),
+        );
+        await seedCollectionSafe(
+          'budget',
+          DEFAULT_BUDGET.map((b) => ({
+            id: b.id,
+            data: { ...b, workspaceId: WORKSPACE_ID, allowedUids: uids, updatedAt: serverTimestamp() },
+          })),
+        );
+        await seedCollectionSafe(
+          'invoices',
+          DEFAULT_INVOICES.map((inv) => ({
+            id: inv.id,
+            data: { ...inv, workspaceId: WORKSPACE_ID, allowedUids: uids, updatedAt: serverTimestamp() },
+          })),
+        );
+        await seedCollectionSafe(
+          'providers',
+          DEFAULT_PROVIDERS.map((pr) => ({
+            id: pr.id,
+            data: { ...pr, workspaceId: WORKSPACE_ID, allowedUids: uids, updatedAt: serverTimestamp() },
+          })),
+        );
+        await seedCollectionSafe(
+          'consumption',
+          DEFAULT_CONSUMPTION.map((c) => ({
+            id: c.id,
+            data: { ...c, workspaceId: WORKSPACE_ID, allowedUids: uids, updatedAt: serverTimestamp() },
+          })),
+        );
+        await seedCollectionSafe(
+          'categories',
+          DEFAULT_CATEGORIES.map((cat) => ({
+            id: cat.id,
+            data: { ...cat, workspaceId: WORKSPACE_ID, allowedUids: uids, updatedAt: serverTimestamp() },
+          })),
+        );
+
+        let shouldSeedGuests = true;
+        if (onlyIfMissing) {
+          try {
+            const existingGuests = await getDocsFromServer(
+              query(collection(db, 'guests'), where('workspaceId', '==', WORKSPACE_ID), limit(1)),
+            );
+            if (!existingGuests.empty) {
+              shouldSeedGuests = false;
+            }
+          } catch {
+            shouldSeedGuests = true;
+          }
+        }
+        if (shouldSeedGuests) {
+          const guestItems = DEFAULT_GUESTS.map((g) => ({
+            id: g.id,
+            data: stripUndefined({ ...g, workspaceId: WORKSPACE_ID, allowedUids: uids, updatedAt: serverTimestamp() }),
+          }));
+          const inviteItems = await Promise.all(
+            DEFAULT_GUESTS.map(async (g) => {
+              const phoneHash = await sha256Digits(g.phone);
+              return {
+                id: g.code,
+                data: stripUndefined({
+                  code: g.code,
+                  workspaceId: WORKSPACE_ID,
+                  allowedUids: uids,
+                  guestId: g.id,
+                  name: g.name,
+                  type: g.type,
+                  table: g.table ?? '',
+                  phoneHash,
+                  rsvp: g.rsvp,
+                  rsvpDate: g.rsvpDate ?? '',
+                  rsvpTime: g.rsvpTime ?? '',
+                  message: g.message ?? '',
+                  locked: Boolean(g.locked),
+                  invitationActive: Boolean(g.invitationActive),
+                  qrToken: g.qrToken ?? '',
+                  checkedIn: Boolean(g.checkedIn),
+                  checkedInAt: g.checkedInAt ?? '',
+                  expiresAt: Timestamp.fromDate(getRsvpDeadlineDate(DEFAULT_SETTINGS.eventDate)),
+                  updatedAt: serverTimestamp(),
+                }),
+              };
+            }),
+          );
+          await seedCollectionSafe('guests', guestItems);
+          await seedCollectionSafe('rsvpInvites', inviteItems);
+        }
+
+        let shouldSeedCheckins = true;
+        if (onlyIfMissing) {
+          try {
+            const existingCheckins = await getDocsFromServer(
+              query(collection(db, 'checkins'), where('workspaceId', '==', WORKSPACE_ID), limit(1)),
+            );
+            if (!existingCheckins.empty) {
+              shouldSeedCheckins = false;
+            }
+          } catch {
+            shouldSeedCheckins = true;
+          }
+        }
+        if (shouldSeedCheckins) {
+          for (const ch of DEFAULT_CHECKINS) {
+            await writeSingleDocSafe(
+              'checkins',
+              ch.id,
+              {
+                ...ch,
+                workspaceId: WORKSPACE_ID,
+                allowedUids: uids,
+                submittedEntranceHash: entranceKeyHash,
+                createdAt: serverTimestamp(),
+              },
+              true,
+            );
+          }
+        }
       } catch (err) {
         handleFirestoreError(err, OperationType.WRITE, 'workspace/seed');
       }
@@ -755,12 +1095,13 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
               try {
                 const serverSnap = await getDocFromServer(doc(db, 'settings', 'main'));
                 if (!serverSnap.exists()) {
-                  await seedInitialWorkspace(user.uid);
+                  await seedInitialWorkspace(user.uid, { onlyIfMissing: true });
                 } else {
                   setSettings({ ...DEFAULT_SETTINGS, ...(serverSnap.data() as WeddingSettings) });
                 }
               } catch (err) {
                 console.error('Workspace verification/seed failed:', err);
+                setSyncStatus('error');
               }
             }
             setDataLoading(false);
@@ -768,8 +1109,23 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
           }
           seededRef.current = true;
           const snapData = snap.data() as WeddingSettings;
+          const mergedSettings: WeddingSettings = { ...DEFAULT_SETTINGS, ...snapData };
           if (inFlightSettingsWritesRef.current === 0 && !snap.metadata.hasPendingWrites) {
-            setSettings({ ...DEFAULT_SETTINGS, ...snapData });
+            settingsRef.current = mergedSettings;
+            setSettings(mergedSettings);
+            if (!snap.metadata.fromCache) {
+              writeLocalSettings(mergedSettings);
+              sha256Text(mergedSettings.entranceAccessCode ?? DEFAULT_SETTINGS.entranceAccessCode ?? 'JA2026')
+                .then((h) => writeLocalPublicEvent(buildPublicEventSnapshot(mergedSettings, h)))
+                .catch(() => undefined);
+              if (!localServerSyncedRef.current) {
+                localServerSyncedRef.current = true;
+                user
+                  .getIdToken()
+                  .then((token) => pushServerLocalSettings(token, mergedSettings))
+                  .catch(() => undefined);
+              }
+            }
           }
           if (
             !snapData.entranceAccessCode &&
@@ -789,6 +1145,35 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
                   entranceKeyHash: hash,
                   updatedAt: serverTimestamp(),
                 });
+              })
+              .catch(() => undefined);
+          }
+          if (
+            !publicEventSyncedRef.current &&
+            !snap.metadata.fromCache &&
+            !snap.metadata.hasPendingWrites &&
+            inFlightSettingsWritesRef.current === 0 &&
+            user.email === PRIMARY_ADMIN_EMAIL
+          ) {
+            getDocServerWithRetry(doc(db, 'publicEvent', 'main'))
+              .then(async (pubSnap) => {
+                const pub = pubSnap.exists() ? (pubSnap.data() as Record<string, unknown>) : null;
+                const expectedPayload = await buildPublicEventPayload(mergedSettings);
+                const needsRepair = doesPublicEventNeedSync(pub, expectedPayload);
+                if (needsRepair && inFlightSettingsWritesRef.current === 0) {
+                  const pubRef = doc(db, 'publicEvent', 'main');
+                  try {
+                    await setDoc(pubRef, expectedPayload);
+                  } catch (err) {
+                    if (isPermDeniedError(err)) {
+                      await deleteDoc(pubRef).catch(() => undefined);
+                      await setDoc(pubRef, expectedPayload);
+                    } else {
+                      throw err;
+                    }
+                  }
+                }
+                publicEventSyncedRef.current = true;
               })
               .catch(() => undefined);
           }
@@ -835,59 +1220,82 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
             setGuests(reconcileGuestsWithInvites(rawGuestsRef.current, invites));
           }
 
-          // 2. Detect newly submitted RSVP confirmations & notify with visual marker + sound
+          // 2. Detect newly submitted RSVP confirmations FROM GUESTS ONLY & notify instantly
           try {
             const knownRaw = localStorage.getItem('acm_known_locked_rsvps');
             const isFirstBaseline = knownRaw === null;
-            const knownMap: Record<string, string> = knownRaw ? JSON.parse(knownRaw) : {};
-            const newlyLocked: RsvpInvite[] = [];
-            const unlockedIdsToClear = new Set<string>();
 
-            for (const inv of invites) {
-              if (inv.locked) {
-                const sig = `${inv.rsvp}:${inv.rsvpDate || ''}:${inv.rsvpTime || ''}`;
-                if (isFirstBaseline) {
-                  knownMap[inv.code] = sig;
-                } else if (knownMap[inv.code] !== sig) {
-                  knownMap[inv.code] = sig;
-                  newlyLocked.push(inv);
-                }
-              } else {
-                if (knownMap[inv.code]) {
+            // Avoid locking in an empty/stale cache baseline before the first server snapshot arrives
+            if (!isFirstBaseline || !snap.metadata.fromCache) {
+              const knownMap: Record<string, string> = knownRaw ? JSON.parse(knownRaw) : {};
+              const newlyLocked: RsvpInvite[] = [];
+              const validConfirmedInvitesByKey = new Map<string, string>();
+              const activeCodes = new Set<string>();
+
+              for (const inv of invites) {
+                activeCodes.add(inv.code);
+                if (isGuestSubmittedConfirmation(inv)) {
+                  const canonicalId = inv.guestId || inv.code;
+                  if (inv.guestId) validConfirmedInvitesByKey.set(inv.guestId, canonicalId);
+                  if (inv.code) validConfirmedInvitesByKey.set(inv.code, canonicalId);
+
+                  const sig = getGuestConfirmationSignature(inv);
+                  if (isFirstBaseline) {
+                    knownMap[inv.code] = sig;
+                  } else if (knownMap[inv.code] !== sig) {
+                    knownMap[inv.code] = sig;
+                    newlyLocked.push(inv);
+                  }
+                } else if (knownMap[inv.code]) {
                   delete knownMap[inv.code];
                 }
-                if (inv.guestId) unlockedIdsToClear.add(inv.guestId);
-                if (inv.code) unlockedIdsToClear.add(inv.code);
               }
-            }
 
-            localStorage.setItem('acm_known_locked_rsvps', JSON.stringify(knownMap));
+              // Clean deleted/removed invites from knownMap once confirmed by server
+              if (!snap.metadata.fromCache) {
+                for (const code of Object.keys(knownMap)) {
+                  if (!activeCodes.has(code)) {
+                    delete knownMap[code];
+                  }
+                }
+              }
 
-            if (unlockedIdsToClear.size > 0) {
-              setUnseenRsvpIds((prev) => prev.filter((id) => !unlockedIdsToClear.has(id)));
-            }
+              localStorage.setItem('acm_known_locked_rsvps', JSON.stringify(knownMap));
 
-            if (newlyLocked.length > 0) {
               setUnseenRsvpIds((prev) => {
-                const next = new Set(prev);
-                newlyLocked.forEach((inv) => {
+                const next = new Set<string>();
+                if (!snap.metadata.fromCache || invites.length > 0) {
+                  for (const id of prev) {
+                    const canonical = validConfirmedInvitesByKey.get(id);
+                    if (canonical) next.add(canonical);
+                  }
+                } else {
+                  for (const id of prev) next.add(id);
+                }
+                for (const inv of newlyLocked) {
                   next.add(inv.guestId || inv.code);
-                });
-                return Array.from(next);
+                }
+                const arr = Array.from(next);
+                if (arr.length === prev.length && arr.every((v, idx) => v === prev[idx])) {
+                  return prev;
+                }
+                return arr;
               });
 
-              const latest = newlyLocked[newlyLocked.length - 1];
-              if (settingsRef.current.notifySound !== false) {
-                playRsvpNotificationSound(latest.rsvp === 'Oui' ? 'yes' : 'no');
+              if (newlyLocked.length > 0) {
+                const latest = newlyLocked[newlyLocked.length - 1];
+                if (settingsRef.current.notifySound !== false) {
+                  playRsvpNotificationSound(latest.rsvp === 'Oui' ? 'yes' : 'no');
+                }
+                newlyLocked.slice(-2).forEach((inv) => {
+                  showToast(
+                    tRef.current(inv.rsvp === 'Oui' ? 'rsvpAlert.toastYes' : 'rsvpAlert.toastNo', {
+                      name: inv.name,
+                    }),
+                    'gold',
+                  );
+                });
               }
-              newlyLocked.slice(-2).forEach((inv) => {
-                showToast(
-                  tRef.current(inv.rsvp === 'Oui' ? 'rsvpAlert.toastYes' : 'rsvpAlert.toastNo', {
-                    name: inv.name,
-                  }),
-                  'gold',
-                );
-              });
             }
           } catch {
             // ignore storage errors
@@ -1007,6 +1415,45 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
     };
   }, [user, isAuthorizedAdmin, seedInitialWorkspace, persistReconciledGuests, syncCheckinHashes]);
 
+  // Local settings management & cross-tab sharing for authorized admins
+  useEffect(() => {
+    if (!user || !isAuthorizedAdmin) {
+      localServerSyncedRef.current = false;
+      return;
+    }
+    let active = true;
+
+    const unsubLocal = subscribeLocalSettings((nextLocal) => {
+      if (!active || inFlightSettingsWritesRef.current > 0) return;
+      settingsRef.current = nextLocal;
+      setSettings(nextLocal);
+    });
+
+    user
+      .getIdToken()
+      .then((token) => fetchServerLocalSettings(token))
+      .then(async (serverLocal) => {
+        if (!active || !serverLocal || inFlightSettingsWritesRef.current > 0) return;
+        if (!seededRef.current) {
+          settingsRef.current = serverLocal;
+          setSettings(serverLocal);
+          writeLocalSettings(serverLocal);
+          const hash = await sha256Text(
+            serverLocal.entranceAccessCode ?? DEFAULT_SETTINGS.entranceAccessCode ?? 'JA2026',
+          );
+          if (active) {
+            writeLocalPublicEvent(buildPublicEventSnapshot(serverLocal, hash));
+          }
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+      unsubLocal();
+    };
+  }, [user, isAuthorizedAdmin]);
+
   const runSave = useCallback(async <T,>(fn: () => Promise<T>): Promise<T> => {
     setSyncStatus('saving');
     try {
@@ -1036,6 +1483,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
   }, [showToast]);
 
   const logout = useCallback(async () => {
+    clearLocalSettings();
     await signOut(auth);
   }, []);
 
@@ -1046,122 +1494,299 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
+  const writeSingletonWithRetry = useCallback(
+    async (colName: 'settings' | 'publicEvent', payload: Record<string, unknown>) => {
+      const ref = doc(db, colName, 'main');
+      const delays = [0, 350];
+      let lastErr: unknown;
+      for (let i = 0; i < delays.length; i++) {
+        if (delays[i] > 0) await sleepMs(delays[i]);
+        try {
+          await setDoc(ref, payload);
+          return;
+        } catch (err) {
+          if (isPermDeniedError(err) && isAuthorizedAdmin) {
+            seededRef.current = true;
+            await deleteDoc(ref).catch(() => undefined);
+            await setDoc(ref, payload);
+            return;
+          }
+          lastErr = err;
+          if (!isTransientFirestoreError(err) || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+            throw err;
+          }
+        }
+      }
+      throw lastErr;
+    },
+    [isAuthorizedAdmin],
+  );
+
   const updateSettings = useCallback(
     async (partial: Partial<WeddingSettings>) => {
+      const mySeq = ++settingsWriteSeqRef.current;
       const prev = settingsRef.current;
       const next: WeddingSettings = { ...prev, ...partial, id: 'main', workspaceId: WORKSPACE_ID };
       const dateChanged = Boolean(partial.eventDate && partial.eventDate !== prev.eventDate);
       settingsRef.current = next;
       setSettings(next);
 
-      const settingsPayload = buildSettingsPayload(next);
-      const publicPayload = await buildPublicEventPayload(next);
+      // Immediately persist and broadcast locally so the app shares photos & settings instantaneously
+      writeLocalSettings(next);
+      sha256Text(next.entranceAccessCode ?? DEFAULT_SETTINGS.entranceAccessCode ?? 'JA2026')
+        .then((hash) => writeLocalPublicEvent(buildPublicEventSnapshot(next, hash)))
+        .catch(() => undefined);
 
-      const isPermDeniedError = (err: unknown) => {
-        const code = (err as { code?: string })?.code ?? '';
-        const msg = err instanceof Error ? err.message : String(err);
-        return (
-          code === 'permission-denied' ||
-          msg.includes('Missing or insufficient permissions') ||
-          msg.includes('PERMISSION_DENIED')
+      const priorWrite = activeSettingsWriteRef.current;
+      const runCurrentWrite = (async () => {
+        if (priorWrite) {
+          await priorWrite.catch(() => undefined);
+        }
+
+        const settingsPayload = buildSettingsPayload(next);
+        const publicPayload = await buildPublicEventPayload(next);
+        writeLocalPublicEvent(
+          buildPublicEventSnapshot(next, String(publicPayload.entranceKeyHash ?? '')),
         );
-      };
 
-      const writeSingleton = async (colName: 'settings' | 'publicEvent', payload: Record<string, unknown>) => {
-        const ref = doc(db, colName, 'main');
-        try {
-          await setDoc(ref, payload);
-        } catch (err) {
-          if (isPermDeniedError(err) && isAuthorizedAdmin) {
-            // Migrate legacy singleton docs that may have obsolete keys or mismatched id/workspaceId
-            seededRef.current = true;
-            await deleteDoc(ref);
-            await setDoc(ref, payload);
-          } else {
-            throw err;
+        let savedOnLocalServer = false;
+        if (user) {
+          try {
+            const token = await user.getIdToken();
+            savedOnLocalServer = await pushServerLocalSettings(token, next);
+            if (savedOnLocalServer) localServerSyncedRef.current = true;
+          } catch {
+            savedOnLocalServer = false;
           }
         }
-      };
 
-      inFlightSettingsWritesRef.current += 1;
-      try {
-        await runSave(async () => {
-          try {
-            const batch = writeBatch(db);
-            batch.set(doc(db, 'settings', 'main'), settingsPayload);
-            batch.set(doc(db, 'publicEvent', 'main'), publicPayload);
-            await batch.commit();
-          } catch (err) {
-            if (isPermDeniedError(err) && isAuthorizedAdmin) {
-              try {
-                await writeSingleton('settings', settingsPayload);
-              } catch (settingsErr) {
-                handleFirestoreError(settingsErr, OperationType.WRITE, 'settings/main');
-              }
-              try {
-                await writeSingleton('publicEvent', publicPayload);
-              } catch (publicErr) {
-                handleFirestoreError(publicErr, OperationType.WRITE, 'publicEvent/main');
-              }
-            } else {
-              handleFirestoreError(err, OperationType.WRITE, 'settings/main');
-            }
-          }
-
-          if (dateChanged && guestsRef.current.length > 0) {
+        inFlightSettingsWritesRef.current += 1;
+        try {
+          await runSave(async () => {
+            // Write settings/main and publicEvent/main independently to avoid ~1.6MB single-RPC batch limits when photos are attached
             try {
-              const chunk = 350;
-              const currentGuests = guestsRef.current;
-              for (let i = 0; i < currentGuests.length; i += chunk) {
-                const syncBatch = writeBatch(db);
-                for (const g of currentGuests.slice(i, i + chunk)) {
-                  if (!g.code) continue;
-                  syncBatch.set(doc(db, 'rsvpInvites', g.code), await buildRsvpInvitePayload(g, next.eventDate));
-                }
-                await syncBatch.commit();
-              }
-            } catch (err) {
-              console.error('rsvpInvites deadline sync failed:', err);
+              await writeSingletonWithRetry('settings', settingsPayload);
+            } catch (settingsErr) {
+              handleFirestoreError(settingsErr, OperationType.WRITE, 'settings/main');
             }
+
+            try {
+              await writeSingletonWithRetry('publicEvent', publicPayload);
+              publicEventSyncedRef.current = true;
+            } catch (publicErr) {
+              handleFirestoreError(publicErr, OperationType.WRITE, 'publicEvent/main');
+            }
+
+            if (dateChanged && guestsRef.current.length > 0) {
+              try {
+                const chunk = 350;
+                const currentGuests = guestsRef.current;
+                const inviteByCode = new Map(
+                  rsvpInvitesRef.current.map((inv) => [inv.code.toUpperCase(), inv]),
+                );
+                for (let i = 0; i < currentGuests.length; i += chunk) {
+                  const syncBatch = writeBatch(db);
+                  for (const g of currentGuests.slice(i, i + chunk)) {
+                    if (!g.code) continue;
+                    const existingInv = inviteByCode.get(g.code.toUpperCase());
+                    const preserved = g.locked ? existingInv?.submittedPhoneHash : undefined;
+                    syncBatch.set(
+                      doc(db, 'rsvpInvites', g.code),
+                      await buildRsvpInvitePayload(g, next.eventDate, preserved),
+                    );
+                  }
+                  await syncBatch.commit();
+                }
+              } catch (err) {
+                console.error('rsvpInvites deadline sync failed:', err);
+              }
+            }
+            if (
+              partial.entranceAccessCode !== undefined &&
+              partial.entranceAccessCode !== prev.entranceAccessCode &&
+              checkinsRef.current.length > 0
+            ) {
+              await syncCheckinHashes(checkinsRef.current, next.entranceAccessCode);
+            }
+          });
+        } catch (err) {
+          const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+          if (isOffline || savedOnLocalServer) {
+            setSyncStatus(isOffline ? 'offline' : 'error');
+            setLastSavedAt(new Date());
+            if (!isOffline) throw err;
+            return;
           }
-          if (
-            partial.entranceAccessCode !== undefined &&
-            partial.entranceAccessCode !== prev.entranceAccessCode &&
-            checkinsRef.current.length > 0
-          ) {
-            await syncCheckinHashes(checkinsRef.current, next.entranceAccessCode);
+          if (settingsWriteSeqRef.current === mySeq) {
+            settingsRef.current = prev;
+            setSettings(prev);
           }
-        });
+          throw err;
+        } finally {
+          inFlightSettingsWritesRef.current = Math.max(0, inFlightSettingsWritesRef.current - 1);
+        }
+      })();
+
+      activeSettingsWriteRef.current = runCurrentWrite;
+      try {
+        await runCurrentWrite;
       } finally {
-        inFlightSettingsWritesRef.current = Math.max(0, inFlightSettingsWritesRef.current - 1);
+        if (activeSettingsWriteRef.current === runCurrentWrite) {
+          activeSettingsWriteRef.current = null;
+        }
       }
     },
-    [isAuthorizedAdmin, runSave, buildSettingsPayload, buildPublicEventPayload, buildRsvpInvitePayload, syncCheckinHashes],
+    [
+      user,
+      runSave,
+      buildSettingsPayload,
+      buildPublicEventPayload,
+      writeSingletonWithRetry,
+      buildRsvpInvitePayload,
+      syncCheckinHashes,
+    ],
   );
 
   const syncNow = useCallback(async (): Promise<boolean> => {
     if (!user || !isAuthorizedAdmin) return false;
+    setSyncStatus('saving');
     try {
+      // Wait for any active photo/settings write before reading server state so we never clobber in-flight uploads
+      if (activeSettingsWriteRef.current) {
+        await activeSettingsWriteRef.current.catch(() => undefined);
+      }
+
       const flushed = pendingSettingsFlushRef.current?.() ?? null;
-      const target = flushed ?? settingsRef.current;
-      await updateSettings(target);
-      await getDocFromServer(doc(db, 'settings', 'main'));
+      if (flushed) {
+        await updateSettings(flushed);
+      }
+
+      const constraints: QueryConstraint[] = [where('workspaceId', '==', WORKSPACE_ID)];
+      if (user.email !== PRIMARY_ADMIN_EMAIL) {
+        constraints.push(where('allowedUids', 'array-contains', user.uid));
+      }
+
+      const [settingsSnap, publicSnap, guestsSnap, invitesSnap, checkinsSnap] = await Promise.all([
+        getDocServerWithRetry(doc(db, 'settings', 'main')),
+        getDocServerWithRetry(doc(db, 'publicEvent', 'main')),
+        getDocsServerWithRetry(query(collection(db, 'guests'), ...constraints)),
+        getDocsServerWithRetry(query(collection(db, 'rsvpInvites'), ...constraints)),
+        getDocsServerWithRetry(query(collection(db, 'checkins'), ...constraints)),
+      ]);
+
+      const latestSettings: WeddingSettings = settingsSnap.exists()
+        ? { ...DEFAULT_SETTINGS, ...(settingsSnap.data() as WeddingSettings) }
+        : settingsRef.current;
+
+      if (!settingsSnap.exists()) {
+        await writeSingletonWithRetry('settings', buildSettingsPayload(latestSettings));
+      } else if (inFlightSettingsWritesRef.current === 0) {
+        settingsRef.current = latestSettings;
+        setSettings(latestSettings);
+      }
+
+      const expectedPublic = await buildPublicEventPayload(latestSettings);
+      const currentPublic = publicSnap.exists() ? (publicSnap.data() as Record<string, unknown>) : null;
+      if (doesPublicEventNeedSync(currentPublic, expectedPublic)) {
+        await writeSingletonWithRetry('publicEvent', expectedPublic);
+      }
+      publicEventSyncedRef.current = true;
+
+      writeLocalSettings(latestSettings);
+      writeLocalPublicEvent(
+        buildPublicEventSnapshot(latestSettings, String(expectedPublic.entranceKeyHash ?? '')),
+      );
+      user
+        .getIdToken()
+        .then((token) => pushServerLocalSettings(token, latestSettings))
+        .catch(() => undefined);
+
+      const serverGuests = guestsSnap.docs.map((d) => d.data() as Guest);
+      const serverInvites = invitesSnap.docs.map((d) => d.data() as RsvpInvite);
+      rawGuestsRef.current = serverGuests;
+      rsvpInvitesRef.current = serverInvites;
+      setGuests(reconcileGuestsWithInvites(serverGuests, serverInvites));
+      persistReconciledGuests(serverGuests, serverInvites).catch(() => undefined);
+
+      const serverCheckins = checkinsSnap.docs
+        .map((d) => d.data() as CheckinLog)
+        .sort((a, b) => {
+          const diff = getCheckinSortMs(b) - getCheckinSortMs(a);
+          if (diff !== 0) return diff;
+          return (b.time || '').localeCompare(a.time || '');
+        });
+      setCheckins(serverCheckins);
+
+      // Refresh secondary collections in best-effort mode so manual sync keeps every tab fresh
+      const secondary = await Promise.allSettled([
+        getDocsServerWithRetry(query(collection(db, 'programs'), ...constraints)),
+        getDocsServerWithRetry(query(collection(db, 'tables'), ...constraints)),
+        getDocsServerWithRetry(query(collection(db, 'budget'), ...constraints)),
+        getDocsServerWithRetry(query(collection(db, 'budgetPlanned'), ...constraints)),
+        getDocsServerWithRetry(query(collection(db, 'invoices'), ...constraints)),
+        getDocsServerWithRetry(query(collection(db, 'providers'), ...constraints)),
+        getDocsServerWithRetry(query(collection(db, 'consumption'), ...constraints)),
+        getDocsServerWithRetry(query(collection(db, 'categories'), ...constraints)),
+        getDocsServerWithRetry(query(collection(db, 'admins'), ...constraints)),
+      ]);
+
+      if (secondary[0].status === 'fulfilled') {
+        setPrograms(secondary[0].value.docs.map((d) => d.data() as ProgramItem).sort((a, b) => a.order - b.order));
+      }
+      if (secondary[1].status === 'fulfilled') {
+        setTables(secondary[1].value.docs.map((d) => d.data() as TableElement));
+      }
+      if (secondary[2].status === 'fulfilled') {
+        setBudget(secondary[2].value.docs.map((d) => d.data() as BudgetExpense));
+      }
+      if (secondary[3].status === 'fulfilled') {
+        const first = secondary[3].value.docs[0]?.data() as { amount?: number } | undefined;
+        if (typeof first?.amount === 'number') setPlannedBudget(first.amount);
+      }
+      if (secondary[4].status === 'fulfilled') {
+        setInvoices(secondary[4].value.docs.map((d) => d.data() as Invoice));
+      }
+      if (secondary[5].status === 'fulfilled') {
+        setProviders(secondary[5].value.docs.map((d) => d.data() as Provider));
+      }
+      if (secondary[6].status === 'fulfilled') {
+        setConsumption(secondary[6].value.docs.map((d) => d.data() as ConsumptionItem));
+      }
+      if (secondary[7].status === 'fulfilled') {
+        setCategories(secondary[7].value.docs.map((d) => d.data() as CustomCategory).sort((a, b) => a.order - b.order));
+      }
+      if (secondary[8].status === 'fulfilled') {
+        setAdmins(secondary[8].value.docs.map((d) => d.data() as AdminUser));
+      }
+
+      setLastSavedAt(new Date());
+      setSyncStatus(typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'synced');
       return true;
-    } catch {
+    } catch (err) {
+      console.error('Synchronization failed:', err);
+      setSyncStatus(typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error');
       return false;
     }
-  }, [user, isAuthorizedAdmin, updateSettings]);
+  }, [
+    user,
+    isAuthorizedAdmin,
+    updateSettings,
+    buildSettingsPayload,
+    buildPublicEventPayload,
+    writeSingletonWithRetry,
+    persistReconciledGuests,
+  ]);
 
   const upsertProgram = useCallback(
     async (item: Partial<ProgramItem> & { id?: string; time: string; label: string; order: number }) => {
-      const id = item.id || makeId('p');
+      const id = item.id && isValidDocId(item.id) ? item.id : makeId('p');
       const payload = stripUndefined({
         id,
         workspaceId: WORKSPACE_ID,
         allowedUids: currentAllowedUids,
-        time: item.time,
-        label: item.label,
-        order: Number(item.order) || 0,
+        time: clampStr(item.time, 30).trim() || '12:00',
+        label: clampStr(item.label, 160).trim() || 'Programme',
+        order: Math.round(clampNum(item.order, 0, 500, 0)),
         updatedAt: serverTimestamp(),
       });
       await runSave(async () => {
@@ -1230,7 +1855,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
       );
       const rawCode = (input.code || existingGuest?.code || '').trim().toUpperCase();
       const code =
-        rawCode && !usedCodes.has(rawCode)
+        rawCode && isValidDocCode(rawCode) && !usedCodes.has(rawCode)
           ? rawCode
           : (() => {
               const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -1282,7 +1907,31 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
         checkedInAt: input.checkedInAt ?? existingGuest?.checkedInAt ?? '',
       };
 
-      const invitePayload = await buildRsvpInvitePayload(merged);
+      const existingInvite = rsvpInvitesRef.current.find(
+        (inv) => inv.code.toUpperCase() === merged.code.toUpperCase() || inv.guestId === merged.id,
+      );
+      const preservedSubmittedPhoneHash =
+        merged.locked && existingInvite?.submittedPhoneHash
+          ? existingInvite.submittedPhoneHash
+          : undefined;
+
+      if (!merged.locked) {
+        try {
+          const raw = localStorage.getItem('acm_known_locked_rsvps');
+          if (raw) {
+            const knownMap = JSON.parse(raw) as Record<string, string>;
+            if (knownMap[merged.code]) {
+              delete knownMap[merged.code];
+              localStorage.setItem('acm_known_locked_rsvps', JSON.stringify(knownMap));
+            }
+          }
+        } catch {
+          // ignore storage errors
+        }
+        setUnseenRsvpIds((prev) => prev.filter((item) => item !== merged.id && item !== merged.code));
+      }
+
+      const invitePayload = await buildRsvpInvitePayload(merged, undefined, preservedSubmittedPhoneHash);
       await runSave(async () => {
         try {
           const batch = writeBatch(db);
@@ -1312,6 +1961,19 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
 
   const deleteGuest = useCallback(
     async (guest: Guest) => {
+      try {
+        const raw = localStorage.getItem('acm_known_locked_rsvps');
+        if (raw && guest.code) {
+          const knownMap = JSON.parse(raw) as Record<string, string>;
+          if (knownMap[guest.code]) {
+            delete knownMap[guest.code];
+            localStorage.setItem('acm_known_locked_rsvps', JSON.stringify(knownMap));
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+      setUnseenRsvpIds((prev) => prev.filter((id) => id !== guest.id && id !== guest.code));
       await runSave(async () => {
         try {
           const batch = writeBatch(db);
@@ -1327,6 +1989,12 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
   );
 
   const deleteAllGuests = useCallback(async () => {
+    try {
+      localStorage.setItem('acm_known_locked_rsvps', '{}');
+    } catch {
+      // ignore storage errors
+    }
+    setUnseenRsvpIds([]);
     await runSave(async () => {
       try {
         const chunk = 200;
@@ -1353,9 +2021,9 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
       let skipped = 0;
       await runSave(async () => {
         try {
-          const batch = writeBatch(db);
+          const ops: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
           for (const row of rows) {
-            const name = row.name.trim();
+            const name = clampStr(row.name, 140).trim();
             if (!name) continue;
             if (findDuplicateGuest({ name, phone: row.phone ?? '', code: row.code }, acceptedGuests)) {
               skipped++;
@@ -1363,7 +2031,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
             }
             const id = makeId('g');
             let code = (row.code || '').trim().toUpperCase();
-            if (!code || usedCodes.has(code)) {
+            if (!code || !isValidDocCode(code) || usedCodes.has(code)) {
               const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
               do {
                 let s = '';
@@ -1387,10 +2055,10 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
               allowedUids: currentAllowedUids,
               code,
               name,
-              phone: row.phone ?? '',
+              phone: clampStr(row.phone ?? '', 40),
               type: row.type || 'Singleton',
-              category: row.category ?? '',
-              table: row.table ?? '',
+              category: clampStr(row.category ?? '', 60),
+              table: clampStr(row.table ?? '', 80),
               rsvp: row.rsvp || 'En attente',
               rsvpDate: '',
               rsvpTime: '',
@@ -1406,12 +2074,14 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
               checkedInAt: '',
             };
             acceptedGuests.push(guest);
-            batch.set(doc(db, 'guests', id), buildGuestPayload(guest));
-            batch.set(doc(db, 'rsvpInvites', code), await buildRsvpInvitePayload(guest));
+            const guestPayload = buildGuestPayload(guest);
+            const invitePayload = await buildRsvpInvitePayload(guest);
+            ops.push((b) => b.set(doc(db, 'guests', id), guestPayload));
+            ops.push((b) => b.set(doc(db, 'rsvpInvites', code), invitePayload));
             added++;
           }
-          if (added > 0) {
-            await batch.commit();
+          if (ops.length > 0) {
+            await commitBatchedOps(ops);
           }
         } catch (err) {
           handleFirestoreError(err, OperationType.WRITE, 'guests/import');
@@ -1425,21 +2095,22 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
   const upsertTable = useCallback(
     async (input: Partial<TableElement> & { id?: string; name: string }): Promise<TableElement> => {
       const existingTable = input.id ? tables.find((t) => t.id === input.id) : undefined;
-      const id = existingTable?.id || input.id || makeId('t');
+      const id =
+        existingTable?.id || (input.id && isValidDocId(input.id) ? input.id : makeId('t'));
       const merged: TableElement = {
         id,
         workspaceId: WORKSPACE_ID,
         allowedUids: currentAllowedUids,
-        name: input.name,
+        name: clampStr(input.name, 80).trim() || existingTable?.name || 'Table',
         shape: input.shape || existingTable?.shape || 'round',
-        capacity: input.capacity ?? existingTable?.capacity ?? 10,
+        capacity: Math.round(clampNum(input.capacity ?? existingTable?.capacity, 0, 30, 10)),
         isCoupleTable: input.isCoupleTable ?? existingTable?.isCoupleTable ?? false,
-        x: Math.max(0, Math.round(input.x ?? existingTable?.x ?? 80)),
-        y: Math.max(0, Math.round(input.y ?? existingTable?.y ?? 80)),
-        rotation: input.rotation ?? existingTable?.rotation ?? 0,
-        w: Math.max(20, Math.round(input.w ?? existingTable?.w ?? 110)),
-        h: Math.max(20, Math.round(input.h ?? existingTable?.h ?? 110)),
-        color: input.color ?? existingTable?.color ?? '#f5efe6',
+        x: Math.round(clampNum(input.x ?? existingTable?.x, 0, 5000, 80)),
+        y: Math.round(clampNum(input.y ?? existingTable?.y, 0, 5000, 80)),
+        rotation: clampNum(input.rotation ?? existingTable?.rotation, -360, 360, 0),
+        w: Math.round(clampNum(input.w ?? existingTable?.w, 20, 1000, 110)),
+        h: Math.round(clampNum(input.h ?? existingTable?.h, 20, 1000, 110)),
+        color: clampStr(input.color ?? existingTable?.color ?? '#f5efe6', 30),
         locked: Boolean(input.locked !== undefined ? input.locked : existingTable?.locked ?? false),
       };
       const payload = stripUndefined({
@@ -1460,27 +2131,42 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
 
   const renameTableWithGuests = useCallback(
     async (table: TableElement, newName: string) => {
-      const trimmed = newName.trim();
+      const trimmed = clampStr(newName.trim(), 80);
       if (!trimmed || trimmed === table.name) return;
       await runSave(async () => {
         try {
-          const batch = writeBatch(db);
-          batch.set(
-            doc(db, 'tables', table.id),
-            stripUndefined({
-              ...table,
-              workspaceId: WORKSPACE_ID,
-              allowedUids: currentAllowedUids,
-              name: trimmed,
-              updatedAt: serverTimestamp(),
-            }),
-          );
+          const ops: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
+          const tablePayload = stripUndefined({
+            ...table,
+            workspaceId: WORKSPACE_ID,
+            allowedUids: currentAllowedUids,
+            name: trimmed,
+            capacity: Math.round(clampNum(table.capacity, 0, 30, 10)),
+            x: Math.round(clampNum(table.x, 0, 5000, 80)),
+            y: Math.round(clampNum(table.y, 0, 5000, 80)),
+            rotation: clampNum(table.rotation, -360, 360, 0),
+            w: Math.round(clampNum(table.w, 20, 1000, 110)),
+            h: Math.round(clampNum(table.h, 20, 1000, 110)),
+            color: clampStr(table.color ?? '#f5efe6', 30),
+            updatedAt: serverTimestamp(),
+          });
+          ops.push((b) => b.set(doc(db, 'tables', table.id), tablePayload));
           const affected = guests.filter((g) => g.table === table.name);
+          const inviteByCode = new Map(
+            rsvpInvitesRef.current.map((inv) => [inv.code.toUpperCase(), inv]),
+          );
           for (const g of affected) {
-            batch.set(doc(db, 'guests', g.id), buildGuestPayload({ ...g, table: trimmed }));
-            batch.set(doc(db, 'rsvpInvites', g.code), await buildRsvpInvitePayload({ ...g, table: trimmed }));
+            const updatedGuest = { ...g, table: trimmed };
+            const guestPayload = buildGuestPayload(updatedGuest);
+            ops.push((b) => b.set(doc(db, 'guests', g.id), guestPayload));
+            if (g.code && isValidDocCode(g.code)) {
+              const existingInv = inviteByCode.get(g.code.toUpperCase());
+              const preserved = g.locked ? existingInv?.submittedPhoneHash : undefined;
+              const invitePayload = await buildRsvpInvitePayload(updatedGuest, undefined, preserved);
+              ops.push((b) => b.set(doc(db, 'rsvpInvites', g.code), invitePayload));
+            }
           }
-          await batch.commit();
+          await commitBatchedOps(ops);
         } catch (err) {
           handleFirestoreError(err, OperationType.WRITE, `tables/${table.id}`);
         }
@@ -1493,16 +2179,24 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
     async (table: TableElement) => {
       await runSave(async () => {
         try {
-          const batch = writeBatch(db);
-          batch.delete(doc(db, 'tables', table.id));
+          const ops: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
+          ops.push((b) => b.delete(doc(db, 'tables', table.id)));
           const affected = guests.filter((g) => g.table === table.name);
+          const inviteByCode = new Map(
+            rsvpInvitesRef.current.map((inv) => [inv.code.toUpperCase(), inv]),
+          );
           for (const g of affected) {
-            batch.set(doc(db, 'guests', g.id), buildGuestPayload({ ...g, table: '' }));
-            if (g.code) {
-              batch.set(doc(db, 'rsvpInvites', g.code), await buildRsvpInvitePayload({ ...g, table: '' }));
+            const updatedGuest = { ...g, table: '' };
+            const guestPayload = buildGuestPayload(updatedGuest);
+            ops.push((b) => b.set(doc(db, 'guests', g.id), guestPayload));
+            if (g.code && isValidDocCode(g.code)) {
+              const existingInv = inviteByCode.get(g.code.toUpperCase());
+              const preserved = g.locked ? existingInv?.submittedPhoneHash : undefined;
+              const invitePayload = await buildRsvpInvitePayload(updatedGuest, undefined, preserved);
+              ops.push((b) => b.set(doc(db, 'rsvpInvites', g.code), invitePayload));
             }
           }
-          await batch.commit();
+          await commitBatchedOps(ops);
         } catch (err) {
           handleFirestoreError(err, OperationType.DELETE, `tables/${table.id}`);
         }
@@ -1514,54 +2208,94 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
   const clearAllTables = useCallback(async () => {
     await runSave(async () => {
       try {
-        const batch = writeBatch(db);
-        tables.forEach((t) => batch.delete(doc(db, 'tables', t.id)));
-        guests
-          .filter((g) => g.table)
-          .forEach((g) => batch.set(doc(db, 'guests', g.id), buildGuestPayload({ ...g, table: '' })));
-        await batch.commit();
+        const ops: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
+        tables.forEach((t) => ops.push((b) => b.delete(doc(db, 'tables', t.id))));
+        const inviteByCode = new Map(
+          rsvpInvitesRef.current.map((inv) => [inv.code.toUpperCase(), inv]),
+        );
+        for (const g of guests.filter((item) => item.table)) {
+          const updatedGuest = { ...g, table: '' };
+          const guestPayload = buildGuestPayload(updatedGuest);
+          ops.push((b) => b.set(doc(db, 'guests', g.id), guestPayload));
+          if (g.code && isValidDocCode(g.code)) {
+            const existingInv = inviteByCode.get(g.code.toUpperCase());
+            const preserved = g.locked ? existingInv?.submittedPhoneHash : undefined;
+            const invitePayload = await buildRsvpInvitePayload(updatedGuest, undefined, preserved);
+            ops.push((b) => b.set(doc(db, 'rsvpInvites', g.code), invitePayload));
+          }
+        }
+        if (ops.length > 0) {
+          await commitBatchedOps(ops);
+        }
       } catch (err) {
         handleFirestoreError(err, OperationType.DELETE, 'tables');
       }
     });
-  }, [tables, guests, buildGuestPayload, runSave]);
+  }, [tables, guests, buildGuestPayload, buildRsvpInvitePayload, runSave]);
 
   const replaceTablesBatch = useCallback(
     async (nextTables: Array<Omit<TableElement, 'workspaceId' | 'allowedUids'>>) => {
       await runSave(async () => {
         try {
-          const batch = writeBatch(db);
-          const nextIds = new Set(nextTables.map((t) => t.id));
-          const nextNames = new Set(nextTables.map((t) => t.name));
+          const ops: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
+          const normalizedTables = nextTables.map((t) => ({
+            ...t,
+            id: isValidDocId(t.id) ? t.id : makeId('t'),
+            name: clampStr(t.name, 80).trim() || 'Table',
+            capacity: Math.round(clampNum(t.capacity, 0, 30, 10)),
+            x: Math.round(clampNum(t.x, 0, 5000, 80)),
+            y: Math.round(clampNum(t.y, 0, 5000, 80)),
+            rotation: clampNum(t.rotation, -360, 360, 0),
+            w: Math.round(clampNum(t.w, 20, 1000, 110)),
+            h: Math.round(clampNum(t.h, 20, 1000, 110)),
+            color: clampStr(t.color ?? '#f5efe6', 30),
+          }));
+          const nextIds = new Set(normalizedTables.map((t) => t.id));
+          const nextNames = new Set(normalizedTables.map((t) => t.name));
           tables.forEach((t) => {
-            if (!nextIds.has(t.id)) batch.delete(doc(db, 'tables', t.id));
+            if (!nextIds.has(t.id)) ops.push((b) => b.delete(doc(db, 'tables', t.id)));
           });
-          nextTables.forEach((t) => {
-            batch.set(
-              doc(db, 'tables', t.id),
-              stripUndefined({
-                ...t,
-                workspaceId: WORKSPACE_ID,
-                allowedUids: currentAllowedUids,
-                updatedAt: serverTimestamp(),
-              }),
+          normalizedTables.forEach((t) => {
+            ops.push((b) =>
+              b.set(
+                doc(db, 'tables', t.id),
+                stripUndefined({
+                  ...t,
+                  workspaceId: WORKSPACE_ID,
+                  allowedUids: currentAllowedUids,
+                  updatedAt: serverTimestamp(),
+                }),
+              ),
             );
           });
-          guests
-            .filter((g) => g.table && !nextNames.has(g.table))
-            .forEach((g) => batch.set(doc(db, 'guests', g.id), buildGuestPayload({ ...g, table: '' })));
-          await batch.commit();
+          const inviteByCode = new Map(
+            rsvpInvitesRef.current.map((inv) => [inv.code.toUpperCase(), inv]),
+          );
+          for (const g of guests.filter((item) => item.table && !nextNames.has(item.table))) {
+            const updatedGuest = { ...g, table: '' };
+            const guestPayload = buildGuestPayload(updatedGuest);
+            ops.push((b) => b.set(doc(db, 'guests', g.id), guestPayload));
+            if (g.code && isValidDocCode(g.code)) {
+              const existingInv = inviteByCode.get(g.code.toUpperCase());
+              const preserved = g.locked ? existingInv?.submittedPhoneHash : undefined;
+              const invitePayload = await buildRsvpInvitePayload(updatedGuest, undefined, preserved);
+              ops.push((b) => b.set(doc(db, 'rsvpInvites', g.code), invitePayload));
+            }
+          }
+          if (ops.length > 0) {
+            await commitBatchedOps(ops);
+          }
         } catch (err) {
           handleFirestoreError(err, OperationType.WRITE, 'tables/batch');
         }
       });
     },
-    [tables, guests, currentAllowedUids, buildGuestPayload, runSave],
+    [tables, guests, currentAllowedUids, buildGuestPayload, buildRsvpInvitePayload, runSave],
   );
 
   const upsertBudgetExpense = useCallback(
     async (item: Partial<BudgetExpense> & { id?: string; name: string; category: string; amount: number }) => {
-      const id = item.id || makeId('b');
+      const id = item.id && isValidDocId(item.id) ? item.id : makeId('b');
       await runSave(async () => {
         try {
           await setDoc(
@@ -1570,9 +2304,9 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
               id,
               workspaceId: WORKSPACE_ID,
               allowedUids: currentAllowedUids,
-              name: item.name,
-              category: item.category,
-              amount: Math.max(0, Number(item.amount) || 0),
+              name: clampStr(item.name, 140).trim() || 'Dépense',
+              category: clampStr(item.category, 60).trim() || 'Autre',
+              amount: clampNum(item.amount, 0, 100000000, 0),
               updatedAt: serverTimestamp(),
             }),
           );
@@ -1605,7 +2339,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
             id: 'bp1',
             workspaceId: WORKSPACE_ID,
             allowedUids: currentAllowedUids,
-            amount: Math.max(0, Number(amount) || 0),
+            amount: clampNum(amount, 0, 100000000, 0),
             updatedAt: serverTimestamp(),
           });
         } catch (err) {
@@ -1618,9 +2352,9 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
 
   const upsertInvoice = useCallback(
     async (inv: Partial<Invoice> & { id?: string; vendor: string; total: number; remaining: number; status: Invoice['status'] }) => {
-      const id = inv.id || makeId('i');
-      const total = Math.max(0, Number(inv.total) || 0);
-      const remaining = Math.min(total, Math.max(0, Number(inv.remaining) || 0));
+      const id = inv.id && isValidDocId(inv.id) ? inv.id : makeId('i');
+      const total = clampNum(inv.total, 0, 100000000, 0);
+      const remaining = clampNum(inv.remaining, 0, total, 0);
       await runSave(async () => {
         try {
           await setDoc(
@@ -1629,9 +2363,9 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
               id,
               workspaceId: WORKSPACE_ID,
               allowedUids: currentAllowedUids,
-              vendor: inv.vendor,
-              category: inv.category ?? '',
-              due: inv.due ?? '',
+              vendor: clampStr(inv.vendor, 140).trim() || 'Prestataire',
+              category: clampStr(inv.category ?? '', 60),
+              due: clampStr(inv.due ?? '', 60),
               total,
               remaining,
               status: remaining === 0 ? 'Payée' : inv.status,
@@ -1661,7 +2395,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
 
   const upsertProvider = useCallback(
     async (prov: Partial<Provider> & { id?: string; name: string; status: Provider['status'] }) => {
-      const id = prov.id || makeId('pr');
+      const id = prov.id && isValidDocId(prov.id) ? prov.id : makeId('pr');
       await runSave(async () => {
         try {
           await setDoc(
@@ -1670,11 +2404,11 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
               id,
               workspaceId: WORKSPACE_ID,
               allowedUids: currentAllowedUids,
-              name: prov.name,
-              category: prov.category ?? '',
+              name: clampStr(prov.name, 140).trim() || 'Prestataire',
+              category: clampStr(prov.category ?? '', 60),
               status: prov.status,
-              phone: prov.phone ?? '',
-              notes: prov.notes ?? '',
+              phone: clampStr(prov.phone ?? '', 40),
+              notes: clampStr(prov.notes ?? '', 800),
               updatedAt: serverTimestamp(),
             }),
           );
@@ -1701,7 +2435,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
 
   const upsertConsumption = useCallback(
     async (item: Partial<ConsumptionItem> & { id?: string; name: string; unit: string; planned: number; consumed: number }) => {
-      const id = item.id || makeId('c');
+      const id = item.id && isValidDocId(item.id) ? item.id : makeId('c');
       await runSave(async () => {
         try {
           await setDoc(
@@ -1710,11 +2444,11 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
               id,
               workspaceId: WORKSPACE_ID,
               allowedUids: currentAllowedUids,
-              name: item.name,
-              category: item.category ?? '',
-              unit: item.unit,
-              planned: Math.max(0, Number(item.planned) || 0),
-              consumed: Math.max(0, Number(item.consumed) || 0),
+              name: clampStr(item.name, 140).trim() || 'Article',
+              category: clampStr(item.category ?? '', 60),
+              unit: clampStr(item.unit, 40).trim() || 'Unités',
+              planned: clampNum(item.planned, 0, 1000000, 0),
+              consumed: clampNum(item.consumed, 0, 1000000, 0),
               updatedAt: serverTimestamp(),
             }),
           );
@@ -1753,13 +2487,13 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
               id,
               workspaceId: WORKSPACE_ID,
               allowedUids: currentAllowedUids,
-              time: entry.time,
-              code: entry.code,
-              guest: entry.guest,
-              table: entry.table ?? '—',
-              result: entry.result,
+              time: clampStr(entry.time, 30).trim() || new Date().toLocaleTimeString('fr-FR'),
+              code: clampStr(entry.code, 60).trim() || '—',
+              guest: clampStr(entry.guest, 140).trim() || 'Invité',
+              table: clampStr(entry.table ?? '—', 80),
+              result: clampStr(entry.result, 80).trim() || 'Vérifié',
               reason: clampStr(entry.reason ?? '', 200),
-              payload: entry.payload ?? '',
+              payload: clampStr(entry.payload ?? '', 200),
               submittedEntranceHash: entranceKeyHash,
               createdAt: serverTimestamp(),
             }),
@@ -1779,6 +2513,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
         checkins.forEach((c) => {
           ops.push((b) => b.delete(doc(db, 'checkins', c.id)));
         });
+        const knownInviteCodes = new Set(rsvpInvitesRef.current.map((inv) => inv.code.toUpperCase()));
         guests
           .filter((g) => g.checkedIn)
           .forEach((g) => {
@@ -1789,7 +2524,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
                 updatedAt: serverTimestamp(),
               }),
             );
-            if (g.code) {
+            if (g.code && knownInviteCodes.has(g.code.toUpperCase())) {
               ops.push((b) =>
                 b.update(doc(db, 'rsvpInvites', g.code), {
                   checkedIn: false,
@@ -1821,6 +2556,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
           });
 
           const resetSet = new Set(guestCodesToReset.map((c) => c.toUpperCase()));
+          const knownInviteCodes = new Set(rsvpInvitesRef.current.map((inv) => inv.code.toUpperCase()));
           if (resetSet.size > 0) {
             guests
               .filter((g) => resetSet.has(g.code.toUpperCase()) && g.checkedIn)
@@ -1832,7 +2568,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
                     updatedAt: serverTimestamp(),
                   }),
                 );
-                if (g.code) {
+                if (g.code && knownInviteCodes.has(g.code.toUpperCase())) {
                   ops.push((b) =>
                     b.update(doc(db, 'rsvpInvites', g.code), {
                       checkedIn: false,
@@ -1869,7 +2605,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
         try {
           const ops: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
           entries
-            .filter((entry) => entry.id && !entry.id.startsWith('checked_'))
+            .filter((entry) => entry.id && !entry.id.startsWith('checked_') && isValidDocId(entry.id))
             .forEach((entry) => {
               ops.push((b) =>
                 b.set(
@@ -1878,13 +2614,13 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
                     id: entry.id,
                     workspaceId: WORKSPACE_ID,
                     allowedUids: currentAllowedUids,
-                    time: entry.time,
-                    code: entry.code,
-                    guest: entry.guest,
-                    table: entry.table ?? '—',
-                    result: entry.result,
+                    time: clampStr(entry.time, 30).trim() || '00:00',
+                    code: clampStr(entry.code, 60).trim() || '—',
+                    guest: clampStr(entry.guest, 140).trim() || 'Invité',
+                    table: clampStr(entry.table ?? '—', 80),
+                    result: clampStr(entry.result, 80).trim() || 'Vérifié',
                     reason: clampStr(entry.reason ?? '', 200),
-                    payload: entry.payload ?? '',
+                    payload: clampStr(entry.payload ?? '', 200),
                     submittedEntranceHash: defaultHash,
                     createdAt: serverTimestamp(),
                   }),
@@ -1896,12 +2632,13 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
           guestCodesToRestore.forEach((item) => {
             restoreMap.set(item.code.toUpperCase(), item.checkedInAt);
           });
+          const knownInviteCodes = new Set(rsvpInvitesRef.current.map((inv) => inv.code.toUpperCase()));
 
           if (restoreMap.size > 0) {
             guests
               .filter((g) => restoreMap.has(g.code.toUpperCase()))
               .forEach((g) => {
-                const ts = restoreMap.get(g.code.toUpperCase()) || new Date().toISOString();
+                const ts = clampStr(restoreMap.get(g.code.toUpperCase()) || new Date().toISOString(), 60);
                 ops.push((b) =>
                   b.update(doc(db, 'guests', g.id), {
                     checkedIn: true,
@@ -1909,7 +2646,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
                     updatedAt: serverTimestamp(),
                   }),
                 );
-                if (g.code) {
+                if (g.code && knownInviteCodes.has(g.code.toUpperCase())) {
                   ops.push((b) =>
                     b.update(doc(db, 'rsvpInvites', g.code), {
                       checkedIn: true,
@@ -1921,11 +2658,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
               });
           }
 
-          for (let i = 0; i < ops.length; i += 350) {
-            const batch = writeBatch(db);
-            ops.slice(i, i + 350).forEach((fn) => fn(batch));
-            await batch.commit();
-          }
+          await commitBatchedOps(ops);
         } catch (err) {
           handleFirestoreError(err, OperationType.WRITE, 'checkins/restore');
         }
@@ -1936,7 +2669,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
 
   const upsertCategory = useCallback(
     async (cat: Partial<CustomCategory> & { id?: string; scope: CategoryScope; label: string }) => {
-      const id = cat.id || makeId('cat');
+      const id = cat.id && isValidDocId(cat.id) ? cat.id : makeId('cat');
       const existingCat = categories.find((c) => c.id === id);
       await runSave(async () => {
         try {
@@ -1947,9 +2680,9 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
               workspaceId: WORKSPACE_ID,
               allowedUids: currentAllowedUids,
               scope: cat.scope,
-              label: cat.label.trim(),
-              color: cat.color ?? existingCat?.color ?? '#c9a227',
-              order: cat.order ?? existingCat?.order ?? categories.length + 1,
+              label: clampStr(cat.label, 60).trim() || 'Catégorie',
+              color: clampStr(cat.color ?? existingCat?.color ?? '#c9a227', 30),
+              order: Math.round(clampNum(cat.order ?? existingCat?.order ?? categories.length + 1, 0, 500, 0)),
               updatedAt: serverTimestamp(),
             }),
           );
@@ -1974,66 +2707,148 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
     [runSave],
   );
 
+  const propagateAllowedUids = useCallback(
+    async (nextUids: string[]) => {
+      const ops: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
+      ops.push((b) =>
+        b.set(
+          doc(db, 'settings', 'main'),
+          stripUndefined({ ...buildSettingsDoc(settingsRef.current, nextUids) }),
+        ),
+      );
+      ops.push((b) =>
+        b.set(
+          doc(db, 'budgetPlanned', 'bp1'),
+          {
+            id: 'bp1',
+            workspaceId: WORKSPACE_ID,
+            allowedUids: nextUids,
+            amount: plannedBudget,
+            updatedAt: serverTimestamp(),
+          },
+        ),
+      );
+      guestsRef.current.forEach((g) => {
+        ops.push((b) => b.update(doc(db, 'guests', g.id), { allowedUids: nextUids, updatedAt: serverTimestamp() }));
+      });
+      rsvpInvitesRef.current.forEach((inv) => {
+        if (inv.code) {
+          ops.push((b) => b.update(doc(db, 'rsvpInvites', inv.code), { allowedUids: nextUids, updatedAt: serverTimestamp() }));
+        }
+      });
+      tables.forEach((t) =>
+        ops.push((b) => b.update(doc(db, 'tables', t.id), { allowedUids: nextUids, updatedAt: serverTimestamp() })),
+      );
+      programs.forEach((p) =>
+        ops.push((b) => b.update(doc(db, 'programs', p.id), { allowedUids: nextUids, updatedAt: serverTimestamp() })),
+      );
+      budget.forEach((bItem) =>
+        ops.push((b) => b.update(doc(db, 'budget', bItem.id), { allowedUids: nextUids, updatedAt: serverTimestamp() })),
+      );
+      invoices.forEach((i) =>
+        ops.push((b) => b.update(doc(db, 'invoices', i.id), { allowedUids: nextUids, updatedAt: serverTimestamp() })),
+      );
+      providers.forEach((pr) =>
+        ops.push((b) => b.update(doc(db, 'providers', pr.id), { allowedUids: nextUids, updatedAt: serverTimestamp() })),
+      );
+      consumption.forEach((c) =>
+        ops.push((b) => b.update(doc(db, 'consumption', c.id), { allowedUids: nextUids, updatedAt: serverTimestamp() })),
+      );
+      categories.forEach((cat) =>
+        ops.push((b) => b.update(doc(db, 'categories', cat.id), { allowedUids: nextUids, updatedAt: serverTimestamp() })),
+      );
+      checkinsRef.current.forEach((ch) => {
+        if (ch.id && !ch.id.startsWith('checked_')) {
+          ops.push((b) => b.update(doc(db, 'checkins', ch.id), { allowedUids: nextUids }));
+        }
+      });
+
+      for (let i = 0; i < ops.length; i += 350) {
+        const batch = writeBatch(db);
+        ops.slice(i, i + 350).forEach((fn) => fn(batch));
+        await batch.commit();
+      }
+
+      // Propagate updated allowedUids to existing RSVP audio tracks so collaborator admins can list & manage them
+      try {
+        const tracksSnap = await getDocsFromServer(
+          query(collection(db, 'rsvpAudioTracks'), where('workspaceId', '==', WORKSPACE_ID)),
+        );
+        if (!tracksSnap.empty) {
+          for (let i = 0; i < tracksSnap.docs.length; i += 350) {
+            const audioBatch = writeBatch(db);
+            tracksSnap.docs.slice(i, i + 350).forEach((tDoc) => {
+              audioBatch.update(tDoc.ref, { allowedUids: nextUids, updatedAt: serverTimestamp() });
+            });
+            await audioBatch.commit();
+          }
+        }
+      } catch {
+        // Non-blocking if audio library is empty or unavailable
+      }
+    },
+    [plannedBudget, tables, programs, budget, invoices, providers, consumption, categories],
+  );
+
   const addCollaboratorAdmin = useCallback(
     async (uid: string, email: string, displayName: string, role: 'admin' | 'staff' = 'admin') => {
       const cleanUid = uid.trim();
+      if (!isValidDocId(cleanUid)) {
+        throw new Error('Identifiant UID invalide (caractères alphanumériques, _ ou - uniquement).');
+      }
+      const cleanEmail = clampStr(email.trim(), 200);
+      if (cleanEmail.length < 3 || !cleanEmail.includes('@')) {
+        throw new Error('Adresse e-mail administrateur invalide.');
+      }
+      const cleanDisplayName = clampStr(displayName.trim() || cleanEmail.split('@')[0] || 'Admin', 120);
       const nextUids = Array.from(new Set([...currentAllowedUids, cleanUid])).slice(0, 10);
       await runSave(async () => {
         try {
-          const batch = writeBatch(db);
-          batch.set(doc(db, 'admins', cleanUid), {
-            uid: cleanUid,
-            email: email.trim(),
-            displayName: displayName.trim() || email.split('@')[0],
-            role,
-            workspaceId: WORKSPACE_ID,
-            allowedUids: nextUids,
-            createdAt: serverTimestamp(),
-          });
-          // Sync allowedUids across workspace docs so collaborator can query immediately
-          batch.set(doc(db, 'settings', 'main'), stripUndefined({ ...buildSettingsPayload(settings), allowedUids: nextUids }));
-          guests.forEach((g) => batch.set(doc(db, 'guests', g.id), { ...buildGuestPayload(g), allowedUids: nextUids }));
-          tables.forEach((t) => batch.update(doc(db, 'tables', t.id), { allowedUids: nextUids, updatedAt: serverTimestamp() }));
-          programs.forEach((p) => batch.update(doc(db, 'programs', p.id), { allowedUids: nextUids, updatedAt: serverTimestamp() }));
-          budget.forEach((b) => batch.update(doc(db, 'budget', b.id), { allowedUids: nextUids, updatedAt: serverTimestamp() }));
-          invoices.forEach((i) => batch.update(doc(db, 'invoices', i.id), { allowedUids: nextUids, updatedAt: serverTimestamp() }));
-          providers.forEach((pr) => batch.update(doc(db, 'providers', pr.id), { allowedUids: nextUids, updatedAt: serverTimestamp() }));
-          consumption.forEach((c) => batch.update(doc(db, 'consumption', c.id), { allowedUids: nextUids, updatedAt: serverTimestamp() }));
-          categories.forEach((cat) => batch.update(doc(db, 'categories', cat.id), { allowedUids: nextUids, updatedAt: serverTimestamp() }));
-          await batch.commit();
+          const adminRef = doc(db, 'admins', cleanUid);
+          const existingAdmin = await getDoc(adminRef);
+          if (existingAdmin.exists()) {
+            await updateDoc(adminRef, {
+              email: cleanEmail,
+              displayName: cleanDisplayName,
+              role,
+              allowedUids: nextUids,
+            });
+          } else {
+            await setDoc(adminRef, {
+              uid: cleanUid,
+              email: cleanEmail,
+              displayName: cleanDisplayName,
+              role,
+              workspaceId: WORKSPACE_ID,
+              allowedUids: nextUids,
+              createdAt: serverTimestamp(),
+            });
+          }
+          await propagateAllowedUids(nextUids);
         } catch (err) {
           handleFirestoreError(err, OperationType.WRITE, `admins/${cleanUid}`);
         }
       });
     },
-    [
-      currentAllowedUids,
-      runSave,
-      settings,
-      buildSettingsPayload,
-      guests,
-      buildGuestPayload,
-      tables,
-      programs,
-      budget,
-      invoices,
-      providers,
-      consumption,
-      categories,
-    ],
+    [currentAllowedUids, runSave, propagateAllowedUids],
   );
 
   const removeCollaboratorAdmin = useCallback(
     async (uid: string) => {
+      const cleanUid = uid.trim();
+      if (!isValidDocId(cleanUid)) return;
+      const filtered = currentAllowedUids.filter((id) => id !== cleanUid);
+      const nextUids = filtered.length > 0 ? filtered : [user?.uid || 'primary'];
       await runSave(async () => {
         try {
-          await deleteDoc(doc(db, 'admins', uid));
+          await deleteDoc(doc(db, 'admins', cleanUid));
+          await propagateAllowedUids(nextUids);
         } catch (err) {
-          handleFirestoreError(err, OperationType.DELETE, `admins/${uid}`);
+          handleFirestoreError(err, OperationType.DELETE, `admins/${cleanUid}`);
         }
       });
     },
-    [runSave],
+    [currentAllowedUids, user?.uid, runSave, propagateAllowedUids],
   );
 
   const resetWorkspaceData = useCallback(async () => {
@@ -2041,20 +2856,21 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
     await runSave(async () => {
       if (checkins.length > 0) {
         try {
-          const delBatch = writeBatch(db);
-          checkins.forEach((c) => delBatch.delete(doc(db, 'checkins', c.id)));
-          await delBatch.commit();
+          const delOps = checkins.map((c) => (b: ReturnType<typeof writeBatch>) =>
+            b.delete(doc(db, 'checkins', c.id)),
+          );
+          await commitBatchedOps(delOps);
         } catch {
           // ignore if already removed
         }
       }
-      await seedInitialWorkspace(user.uid);
       try {
-        localStorage.removeItem('acm_known_locked_rsvps');
+        localStorage.setItem('acm_known_locked_rsvps', '{}');
         setUnseenRsvpIds([]);
       } catch {
         // ignore storage error
       }
+      await seedInitialWorkspace(user.uid, { onlyIfMissing: false });
     });
   }, [user?.uid, checkins, runSave, seedInitialWorkspace]);
 
